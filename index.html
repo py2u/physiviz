@@ -63,7 +63,7 @@
       width: 46px; height: 46px; padding: 0; font-size: 1.3rem;
       background: rgba(7,17,31,.9); backdrop-filter: blur(10px);
     }
-    .mobile-nav-backdrop { display: none; position: fixed; inset: 0; z-index: 18; background: rgba(2,6,23,.68); }
+    .mobile-nav-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 18; background: rgba(2,6,23,.68); }
     .sidebar {
       z-index: 20;
       display: flex;
@@ -98,7 +98,7 @@
     #lesson-container { width: 100%; height: 100%; }
     .lesson-shell { display: grid; grid-template-columns: minmax(0, 1fr) 390px; width: 100%; height: 100%; }
     .stage { position: relative; min-width: 0; overflow: hidden; background: radial-gradient(circle at 46% 38%, #173345, #07111f 70%); }
-    .stage canvas { display: block; width: 100%; height: 100%; }
+    .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     .control-panel {
       padding: 74px 20px 24px;
       overflow-y: auto;
@@ -164,7 +164,7 @@
       box-shadow: 0 8px 24px rgba(0,0,0,.28);
     }
     .tip-button[hidden] { display: none; }
-    .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 45; background: rgba(2,6,23,.55); }
+    .drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 45; background: rgba(2,6,23,.55); }
     .drawer-backdrop.show { display: block; }
     .tip-drawer {
       position: fixed; z-index: 50; right: 0; top: 0; width: min(430px, 92vw); height: 100%;
@@ -186,6 +186,24 @@
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     .error-card { margin: auto; max-width: 560px; padding: 28px; border: 1px solid #7f1d1d; border-radius: 16px; background: #2b1017; }
     .error-card h2 { margin-top: 0; color: #fca5a5; }
+    /* 启动失败兜底卡片：仅在主脚本未能启动时显示，样式自包含，
+       不依赖任何主脚本生成的类名，保证白屏时也能正常呈现。 */
+    .boot-fallback {
+      /* 刻意不用 inset 简写：旧版 Edge 不支持，会导致兜底卡片无法铺满屏幕。 */
+      display: none; position: fixed; z-index: 9999;
+      top: 0; right: 0; bottom: 0; left: 0;
+      overflow: auto; padding: 32px 20px;
+      background: #07111f; color: #e2e8f0;
+      font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      line-height: 1.75;
+    }
+    .boot-fallback.show { display: block; }
+    .boot-card { max-width: 640px; margin: 6vh auto; padding: 28px 30px; border: 1px solid #7f1d1d; border-radius: 16px; background: #2b1017; }
+    .boot-card h2 { margin: 0 0 14px; color: #fca5a5; font-size: 1.35rem; }
+    .boot-card ol { margin: 14px 0 0; padding-left: 22px; }
+    .boot-card li { margin-bottom: 12px; }
+    .boot-card strong { color: #7dd3fc; }
+    .boot-hint { margin-top: 18px; color: #94a3b8; font-size: .88rem; }
     .home {
       height: 100%; overflow-y: auto;
       background:
@@ -203,12 +221,16 @@
     .hero-actions button { min-width: 150px; }
     .primary-action { background: var(--primary-deep); border-color: var(--primary); }
     .orbit-visual { position: relative; width: min(330px, 80vw); aspect-ratio: 1; margin: auto; }
-    .orbit { position: absolute; inset: 12%; border: 1px solid rgba(34,211,238,.35); border-radius: 50%; animation: spin 16s linear infinite; }
+    /* 旧版 Edge 不支持 aspect-ratio，用显式高度兜底以保持正圆比例。 */
+    @supports not (aspect-ratio: 1 / 1) {
+      .orbit-visual { height: min(330px, 80vw); }
+    }
+    .orbit { position: absolute; top: 12%; right: 12%; bottom: 12%; left: 12%; border: 1px solid rgba(34,211,238,.35); border-radius: 50%; animation: spin 16s linear infinite; }
     .orbit::before, .orbit::after { content: ""; position: absolute; width: 18px; height: 18px; border-radius: 50%; top: 50%; transform: translateY(-50%); box-shadow: 0 0 24px currentColor; }
     .orbit::before { left: -9px; color: var(--positive); background: currentColor; }
     .orbit::after { right: -9px; color: var(--negative); background: currentColor; }
-    .orbit-2 { inset: 25%; animation-direction: reverse; animation-duration: 11s; transform: rotate(60deg); }
-    .orbit-core { position: absolute; inset: 42%; border-radius: 50%; background: var(--primary); box-shadow: 0 0 48px rgba(34,211,238,.75); }
+    .orbit-2 { top: 25%; right: 25%; bottom: 25%; left: 25%; animation-direction: reverse; animation-duration: 11s; transform: rotate(60deg); }
+    .orbit-core { position: absolute; top: 42%; right: 42%; bottom: 42%; left: 42%; border-radius: 50%; background: var(--primary); box-shadow: 0 0 48px rgba(34,211,238,.75); }
     @keyframes spin { to { transform: rotate(360deg); } }
     .section-heading { margin: 52px 0 18px; font-size: 1.35rem; }
     .course-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
@@ -224,13 +246,36 @@
       font-size: .74rem; opacity: 0; transition: opacity .2s; pointer-events: none;
     }
     .calculating.show { opacity: 1; }
+    /*
+     * 班班通投影常见 1366×768 与 1024×768（4:3）。这类分辨率宽度不足，
+     * 需要把侧栏与控制面板收窄，把有限的横向空间让给可视化画布。
+     * 注意顺序：这三个断点必须排在 900px 之前，让 900px 的移动端布局最终生效。
+     */
+    @media (max-width: 1280px) {
+      .app { grid-template-columns: 230px 1fr; }
+      .lesson-shell { grid-template-columns: minmax(0, 1fr) 330px; }
+      .control-panel { padding: 68px 16px 20px; }
+    }
+    @media (max-width: 1120px) {
+      .app { grid-template-columns: 204px 1fr; }
+      .lesson-shell { grid-template-columns: minmax(0, 1fr) 292px; }
+      .control-panel { padding: 60px 14px 18px; }
+      .control-panel h2 { font-size: 1.08rem; }
+      .control-panel .subtitle { margin-bottom: 16px; }
+    }
+    /* 投影多为 768 高度，纵向空间紧张：压缩留白，减少课堂上频繁滚动。 */
+    @media (max-height: 800px) {
+      .brand { padding: 16px 18px 12px; }
+      .control-panel { padding-top: 56px; }
+      .control-group { padding: 10px 0; }
+    }
     @media (max-width: 900px) {
       :root { font-size: 16px; }
       .app { display: block; }
       .mobile-menu-button { display: block; }
       .mobile-nav-backdrop.show { display: block; }
       .sidebar {
-        position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw);
+        position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 86vw);
         transform: translateX(-102%); transition: transform .24s ease;
       }
       .sidebar.open { transform: translateX(0); }
@@ -296,6 +341,40 @@
   </aside>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!--
+    启动失败兜底卡片。内容是静态 HTML，样式自包含，
+    因此即使下面的主脚本整段无法执行，这里依然能够正常显示。
+  -->
+  <div class="boot-fallback" id="boot-fallback" role="alert">
+    <div class="boot-card">
+      <h2>页面未能正常启动</h2>
+      <p>当前浏览器可能版本过旧，或未开启图形加速。请按顺序排查：</p>
+      <ol>
+        <li><strong>换用 Microsoft Edge 打开</strong>：把本页网址复制到 Edge 地址栏访问，并升级到最新版。</li>
+        <li><strong>开启硬件加速</strong>：三维课程需要 WebGL 支持。在 Edge 中打开「设置 → 系统和性能 → 使用图形加速」，开启后重启浏览器。</li>
+        <li><strong>检查网络</strong>：首次访问需要联网，成功打开过一次之后即可离线使用。</li>
+      </ol>
+      <p class="boot-hint">若仍然无法打开，请把本页网址提供给技术老师。</p>
+    </div>
+  </div>
+
+  <script>
+  /*
+   * 启动自检（刻意使用 ES5 语法）。
+   * 主脚本用到较多较新的语法，老浏览器会因语法错误导致整段脚本不执行，
+   * 表现为一片白屏、且没有任何提示。这段脚本独立于主脚本，不受其影响，
+   * 一旦发现主脚本没有启动就显示上面的兜底卡片给出可操作的指引。
+   */
+  (function () {
+    window.__PHYSIVIZ_BOOTED__ = false;
+    window.setTimeout(function () {
+      if (window.__PHYSIVIZ_BOOTED__ === true) return;
+      var box = document.getElementById('boot-fallback');
+      if (box) box.className = 'boot-fallback show';
+    }, 3000);
+  })();
+  </script>
+
   <script src="./vendor/three.min.js" onerror="document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js&quot;><\/script>')"></script>
   <script>
     'use strict';
@@ -304,7 +383,10 @@
       currentLesson: null,
       lessons: {},
       theme: 'dark',
-      isMobile: window.matchMedia('(max-width: 900px)').matches
+      isMobile: window.matchMedia('(max-width: 900px)').matches,
+      // 低性能设备标记：教室一体机多为集成显卡，甚至退化为软件渲染。
+      // 由 detectLowPowerDevice() 在启动时判定，用于自动下调渲染开销。
+      lowPower: false
     };
 
     const PHYSICS = Object.freeze({
@@ -335,6 +417,45 @@
       }
     }
 
+    // 检测 WebGL 是否可用。教室机最常见的问题不是网络，而是浏览器关闭了
+    // 「硬件加速」，导致 Three.js 拿不到 WebGL 上下文。提前检测才能给出
+    // 与真实原因相符的提示。
+    function isWebGLAvailable() {
+      try {
+        const probe = document.createElement('canvas');
+        return !!(window.WebGLRenderingContext &&
+          (probe.getContext('webgl') || probe.getContext('experimental-webgl')));
+      } catch (error) {
+        return false;
+      }
+    }
+
+    // 识别低性能设备。判据：移动端布局、核心数过少，或显卡被降级为软件渲染
+    // （SwiftShader / llvmpipe / 微软基础显示适配器）。这类机器上把画质调低
+    // 换来的是拖动和旋转时不卡顿，对课堂演示比抗锯齿更重要。
+    function detectLowPowerDevice() {
+      if (AppState.isMobile) return true;
+      try {
+        if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) return true;
+        const probe = document.createElement('canvas');
+        const gl = probe.getContext('webgl') || probe.getContext('experimental-webgl');
+        if (!gl) return true;
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        if (info) {
+          const renderer = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) || '');
+          if (/swiftshader|software|llvmpipe|basic render/i.test(renderer)) return true;
+        }
+      } catch (error) { /* 检测失败时按常规性能处理，避免误降画质 */ }
+      return false;
+    }
+
+    // 统一的画布像素比。低性能设备固定为 1：1080p 一体机上按 2 倍渲染
+    // 会让像素量翻四倍，是造成卡顿的主要原因。
+    function renderPixelRatio() {
+      const raw = window.devicePixelRatio || 1;
+      return AppState.lowPower ? 1 : Math.min(raw, 2);
+    }
+
     function registerLesson(lesson) {
       const required = ['id', 'title', 'category', 'init', 'destroy', 'resize'];
       if (!required.every(key => lesson[key])) throw new Error('课程接口不完整');
@@ -345,7 +466,9 @@
     function buildMenu() {
       const menu = document.getElementById('lesson-menu');
       const categories = lessonRegistry.reduce((map, lesson) => {
-        (map[lesson.category] ||= []).push(lesson);
+        // 兼容旧版 Edge：避免使用 ||= 逻辑赋值。
+        if (!map[lesson.category]) map[lesson.category] = [];
+        map[lesson.category].push(lesson);
         return map;
       }, {});
       menu.innerHTML = '';
@@ -384,9 +507,12 @@
 
     function switchLesson(id) {
       const next = AppState.lessons[id];
-      if (!next || AppState.currentLesson?.id === id) return;
+      // 兼容旧版 Edge：避免使用可选链，改显式判空。
+      if (!next || (AppState.currentLesson && AppState.currentLesson.id === id)) return;
       const container = document.getElementById('lesson-container');
-      safeRun(() => AppState.currentLesson?.destroy(), '上一课程资源清理异常');
+      safeRun(() => {
+        if (AppState.currentLesson) AppState.currentLesson.destroy();
+      }, '上一课程资源清理异常');
       container.innerHTML = '';
       try {
         next.init(container);
@@ -401,9 +527,13 @@
         closeMobileNav();
       } catch (error) {
         console.error(error);
+        // 不再一律归因于网络：三维课程失败在教室机上多半是硬件加速被关闭。
+        const advice = /WebGL/i.test(error.message || '')
+          ? '三维课程需要图形加速支持。请在浏览器「设置 → 系统和性能」中开启「使用图形加速」，重启浏览器后再试；或改用最新版 Microsoft Edge 打开。'
+          : '请刷新页面重试。若为首次访问，请先确认网络能打开本页；成功打开过一次之后即可离线使用。';
         container.innerHTML = `<div class="stage" style="display:flex;padding:20px"><div class="error-card">
           <h2>课程加载失败</h2><p>${error.message || '未知错误'}</p>
-          <p>请检查网络连接后刷新页面。界面其他功能仍可继续使用。</p></div></div>`;
+          <p>${advice}</p></div></div>`;
         showToast('课程加载失败，请查看页面提示');
       }
     }
@@ -486,6 +616,11 @@
       let doubleUpdateTimer = 0;
       let isPointerDown = false;
       let pointerStart = { x: 0, y: 0 };
+      // 触摸一体机适配：跟踪多指状态，用于单指旋转与双指捏合缩放。
+      const activePointers = new Map();
+      let lastPointer = { x: 0, y: 0 };
+      let pinchDistance = 0;
+      let gestureHadPinch = false;
       const cameraState = { theta: .82, phi: .9, radius: 17, target: null };
       const listeners = [];
 
@@ -513,7 +648,7 @@
       }
 
       function calculatePotential(position) {
-        return safeRun(() => {
+        const value = safeRun(() => {
           let potential = 0;
           for (const charge of charges) {
             // 计算场点与当前电荷的距离。
@@ -525,7 +660,10 @@
           }
           // 返回所有电荷电势的代数和。
           return potential;
-        }) ?? 0;
+        });
+        // 兼容旧版 Edge：?? 仅在结果为 null/undefined 时兜底，
+        // 不能用 ||，否则电势恰为 0 时会被误判为异常。
+        return value === null || value === undefined ? 0 : value;
       }
 
       function makeTextSprite(text) {
@@ -595,7 +733,7 @@
               material.dispose();
             });
           }
-          if (child.userData?.texture) child.userData.texture.dispose();
+          if (child.userData && child.userData.texture) child.userData.texture.dispose();
         });
       }
 
@@ -649,9 +787,9 @@
       }
 
       function selectCharge(charge) {
-        if (selectedCharge?.sphere?.material) selectedCharge.sphere.material.emissiveIntensity = .65;
+        if (selectedCharge && selectedCharge.sphere && selectedCharge.sphere.material) selectedCharge.sphere.material.emissiveIntensity = .65;
         selectedCharge = charge;
-        const editor = root?.querySelector('#chargeEditor');
+        const editor = root && root.querySelector('#chargeEditor');
         if (!editor) return;
         editor.hidden = !charge;
         if (!charge) return;
@@ -755,9 +893,14 @@
       function buildCombinedEquipotentialSurfaces() {
         if (!showEquipotential || !charges.length) return;
         // 对空间规则网格的每个顶点计算“所有点电荷的总电势”。
+        // 低性能设备下调分辨率：网格是三维的，分辨率每降一档，
+        // 计算量按立方级减少，这是最有效的减负手段。
+        const resolutionCap = AppState.lowPower
+          ? 8
+          : (charges.length > 8 ? 10 : 16);
         const resolution = AppState.isMobile
           ? Math.min(equipotentialResolution, 9)
-          : Math.min(equipotentialResolution, charges.length > 8 ? 10 : 16);
+          : Math.min(equipotentialResolution, resolutionCap);
         const bounds = { minX: -8, maxX: 8, minY: .08, maxY: 6.5, minZ: -8, maxZ: 8 };
         const nx = resolution, ny = Math.max(9, Math.round(resolution * .45)), nz = resolution;
         const dx = (bounds.maxX - bounds.minX) / nx;
@@ -827,9 +970,13 @@
           clearTimeout(equipotentialTimer);
           clearObjectList(fieldObjects);
           clearObjectList(equipotentialObjects);
-          root.querySelector('.calculating')?.classList.remove('show');
+          const resetHint = root.querySelector('.calculating');
+          if (resetHint) resetHint.classList.remove('show');
           if (!charges.length) return;
-          const effectiveDensity = AppState.isMobile ? Math.min(density, 90) : density;
+          // 低性能设备同时下调场线密度，场线追踪是逐点积分，开销随密度线性增长。
+          const effectiveDensity = AppState.isMobile
+            ? Math.min(density, 90)
+            : (AppState.lowPower ? Math.min(density, 110) : density);
           const hasPositive = charges.some(charge => charge.q > 0);
           const hasNegative = charges.some(charge => charge.q < 0);
           // 混合电荷场中只从正电荷播种，避免正、负两端重复追踪同一组场线。
@@ -853,12 +1000,14 @@
           });
           addAnalysisGuides();
           if (showEquipotential) {
-            root.querySelector('.calculating')?.classList.add('show');
+            const hint = root.querySelector('.calculating');
+            if (hint) hint.classList.add('show');
             // 让浏览器先完成交互反馈和场线绘制，再执行较重的三维等值面提取。
             equipotentialTimer = setTimeout(() => {
               if (generation !== visualizationGeneration || !root) return;
               safeRun(buildCombinedEquipotentialSurfaces, '等势面计算失败，电场线仍可继续使用');
-              root?.querySelector('.calculating')?.classList.remove('show');
+              const doneHint = root && root.querySelector('.calculating');
+              if (doneHint) doneHint.classList.remove('show');
             }, 30);
           }
         }, '场线更新失败，已保留电荷状态');
@@ -990,7 +1139,7 @@
       function drawProfileChart() {
         if (!profileCanvas || !profileContext || !charges.length) return;
         const rect = profileCanvas.getBoundingClientRect();
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const ratio = renderPixelRatio();
         profileCanvas.width = Math.max(1, Math.round(rect.width * ratio));
         profileCanvas.height = Math.max(1, Math.round(rect.height * ratio));
         const ctx = profileContext;
@@ -1004,7 +1153,8 @@
         const series = profileMetric === 'potential'
           ? [{ key: 'v', color: '#f2c14e', label: 'V' }]
           : [{ key: 'ex', color: '#6ee7c8', label: 'E∥' }, { key: 'ez', color: '#ff9f80', label: 'E⊥' }];
-        const extent = robustExtent(data.flatMap(item => series.map(line => item[line.key])));
+        // 兼容旧版 Edge：用 concat 展开一层替代 ES2019 的 flatMap。
+        const extent = robustExtent(data.reduce((acc, item) => acc.concat(series.map(line => item[line.key])), []));
         const xOf = s => pad.left + (s + doubleModel.range) / (doubleModel.range * 2) * plotW;
         const yOf = value => pad.top + plotH / 2 - Math.max(-extent, Math.min(extent, value)) / extent * plotH * .46;
         ctx.strokeStyle = 'rgba(158,180,189,.16)'; ctx.lineWidth = 1;
@@ -1044,7 +1194,7 @@
       }
 
       function updateAnalysisInsight() {
-        const insight = root?.querySelector('#analysisInsight');
+        const insight = root && root.querySelector('#analysisInsight');
         if (!insight) return;
         const equal = Math.abs(doubleModel.q1 - doubleModel.q2) < .001;
         const midpoint = new THREE.Vector3(0, .48, 0);
@@ -1117,7 +1267,8 @@
       function pickCharge(event) {
         updatePointer(event);
         const hits = raycaster.intersectObjects(charges.map(charge => charge.sphere), false);
-        return hits[0]?.object?.userData?.charge || null;
+        const firstHit = hits[0];
+        return (firstHit && firstHit.object && firstHit.object.userData && firstHit.object.userData.charge) || null;
       }
 
       function groundIntersection(event) {
@@ -1149,12 +1300,16 @@
 
       function initThree() {
         if (!window.THREE) throw new Error('本地及在线 Three.js 均未能加载，请检查 vendor 目录是否完整。');
+        if (!isWebGLAvailable()) {
+          throw new Error('当前浏览器无法创建 WebGL 上下文（通常是关闭了硬件加速）。');
+        }
         scene = new THREE.Scene();
         scene.fog = new THREE.FogExp2(0x07111f, .021);
         camera = new THREE.PerspectiveCamera(44, 1, .1, 100);
         cameraState.target = new THREE.Vector3(0, 0, 0);
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        // 低性能设备关闭抗锯齿并锁定像素比 1，优先保证拖动与旋转的流畅度。
+        renderer = new THREE.WebGLRenderer({ antialias: !AppState.lowPower, alpha: true });
+        renderer.setPixelRatio(renderPixelRatio());
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.shadowMap.enabled = true;
         stage.appendChild(renderer.domElement);
@@ -1287,20 +1442,73 @@
         });
         listen(root.querySelector('#resetCamera'), 'click', resetCamera);
         const canvas = renderer.domElement;
+        // 触摸一体机适配：Pointer Events 同时覆盖鼠标与触摸。
+        // 单指拖动旋转视角，双指捏合缩放取代滚轮（一体机没有滚轮）。
+        const pointerDistance = () => {
+          const points = Array.from(activePointers.values());
+          return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        };
+
         listen(canvas, 'pointerdown', event => {
-          isPointerDown = true; pointerStart = { x: event.clientX, y: event.clientY };
-          canvas.setPointerCapture(event.pointerId);
-        });
-        listen(canvas, 'pointermove', event => {
-          if (!isPointerDown || event.buttons !== 1) return;
-          const dx = event.movementX || 0, dy = event.movementY || 0;
-          if (Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 5) {
-            cameraState.theta -= dx * .007;
-            cameraState.phi = Math.max(.25, Math.min(1.48, cameraState.phi + dy * .007));
-            setCameraPosition();
+          activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (activePointers.size === 1) {
+            // 新手势开始：重置捏合标记，保证本次抬指能正常触发放置。
+            gestureHadPinch = false;
+            isPointerDown = true;
+            pointerStart = { x: event.clientX, y: event.clientY };
+            lastPointer = { x: event.clientX, y: event.clientY };
+          } else if (activePointers.size === 2) {
+            gestureHadPinch = true;
+            pinchDistance = pointerDistance();
+          }
+          if (canvas.setPointerCapture) {
+            try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* 部分浏览器不支持，忽略 */ }
           }
         });
-        listen(canvas, 'pointerup', event => { isPointerDown = false; onStageClick(event); });
+
+        listen(canvas, 'pointermove', event => {
+          const tracked = activePointers.get(event.pointerId);
+          if (!tracked) return;
+          tracked.x = event.clientX;
+          tracked.y = event.clientY;
+
+          // 双指捏合：两指间距变大则拉近视角，变小则推远。
+          if (activePointers.size >= 2) {
+            const next = pointerDistance();
+            if (pinchDistance > 0 && next > 0) {
+              cameraState.radius = Math.max(8, Math.min(30, cameraState.radius * (pinchDistance / next)));
+              setCameraPosition();
+            }
+            pinchDistance = next;
+            return;
+          }
+
+          if (!isPointerDown) return;
+          // 不依赖 movementX/movementY：旧版 Edge 不支持，触摸事件也没有这两个属性，
+          // 因此统一用 clientX/clientY 的差值计算位移。
+          const dx = event.clientX - lastPointer.x;
+          const dy = event.clientY - lastPointer.y;
+          lastPointer = { x: event.clientX, y: event.clientY };
+          // 沿用原有的 5px 阈值：先过滤手指/鼠标的轻微抖动，避免误旋转。
+          if (Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) <= 5) return;
+          cameraState.theta -= dx * .007;
+          cameraState.phi = Math.max(.25, Math.min(1.48, cameraState.phi + dy * .007));
+          setCameraPosition();
+        });
+
+        listen(canvas, 'pointerup', event => {
+          const hadPinch = gestureHadPinch;
+          activePointers.delete(event.pointerId);
+          if (activePointers.size === 0) {
+            isPointerDown = false;
+            // 双指手势结束后不触发放置，避免缩放时误建电荷。
+            if (!hadPinch) onStageClick(event);
+          }
+        });
+        listen(canvas, 'pointercancel', event => {
+          activePointers.delete(event.pointerId);
+          if (activePointers.size === 0) { isPointerDown = false; gestureHadPinch = false; }
+        });
         listen(canvas, 'wheel', event => {
           event.preventDefault();
           cameraState.radius = Math.max(8, Math.min(30, cameraState.radius + event.deltaY * .012));
@@ -1595,7 +1803,7 @@
       function resizeCanvas() {
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const ratio = renderPixelRatio();
         canvas.width = Math.max(1, Math.floor(rect.width * ratio));
         canvas.height = Math.max(1, Math.floor(rect.height * ratio));
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -1679,15 +1887,21 @@
             event.currentTarget.textContent = paused ? '继续' : '暂停';
           });
           listen(root.querySelector('#releaseButton'), 'click', () => resetMotion(true));
-          resizeObserver = new ResizeObserver(resizeCanvas);
-          resizeObserver.observe(canvas.parentElement);
+          // 旧版 Edge（EdgeHTML）没有 ResizeObserver，若直接 new 会抛
+          // ReferenceError 导致整课加载失败，因此退回到 window.resize 监听。
+          if (typeof ResizeObserver === 'function') {
+            resizeObserver = new ResizeObserver(resizeCanvas);
+            resizeObserver.observe(canvas.parentElement);
+          } else {
+            listen(window, 'resize', resizeCanvas);
+          }
           resizeCanvas();
           animationId = requestAnimationFrame(animate);
         },
         destroy() {
           cancelAnimationFrame(animationId);
           listeners.splice(0).forEach(remove => remove());
-          resizeObserver?.disconnect();
+          if (resizeObserver) resizeObserver.disconnect();
           root = canvas = ctx = resizeObserver = null;
           history = [];
         },
@@ -1724,11 +1938,31 @@
     });
     window.addEventListener('resize', () => {
       AppState.isMobile = window.matchMedia('(max-width: 900px)').matches;
-      AppState.currentLesson?.resize();
+      if (AppState.currentLesson) AppState.currentLesson.resize();
     });
+
+    // 启动时判定一次设备性能档位，供渲染与物理计算自动降级使用。
+    AppState.lowPower = detectLowPowerDevice();
 
     buildMenu();
     switchLesson(lessonRegistry[0].id);
+
+    // 走到这里说明主脚本已完整执行，取消兜底提示。
+    window.__PHYSIVIZ_BOOTED__ = true;
+
+    // 注册 Service Worker：首次成功访问后整站可离线打开，
+    // 避免校园网访问 GitHub Pages 不稳定时课堂上打不开页面。
+    // 只有 https 与 localhost 支持 SW，file:// 与普通 http 下静默跳过。
+    const swSecure = location.protocol === 'https:' ||
+      location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if ('serviceWorker' in navigator && swSecure) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(error => {
+          // 注册失败只影响离线能力，不影响站点正常使用。
+          console.warn('Service Worker 注册失败：', error);
+        });
+      });
+    }
   </script>
 </body>
 </html>
