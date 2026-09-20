@@ -57,7 +57,10 @@
     button:hover { border-color: var(--primary); background: rgba(23, 125, 114, .22); }
     button:focus-visible, input:focus-visible { outline: 3px solid rgba(110, 231, 200, .32); outline-offset: 2px; }
     button.active { border-color: var(--primary); background: var(--primary-deep); box-shadow: 0 0 18px rgba(110, 231, 200, .2); }
-    .app { display: grid; grid-template-columns: 280px 1fr; height: 100%; }
+    /* 行同样要显式约束：默认 auto 行会被课程内容撑高，而 html/body 是
+       overflow: hidden，超出视口的部分会被裁掉且无法滚动，导致 4:3 投影上
+       课程控件面板底部的读数完全看不到。约束后改为面板内部滚动。 */
+    .app { display: grid; grid-template-columns: 280px 1fr; grid-template-rows: minmax(0, 1fr); height: 100%; }
     .mobile-menu-button {
       display: none; position: absolute; z-index: 42; left: 12px; top: 12px;
       width: 46px; height: 46px; padding: 0; font-size: 1.3rem;
@@ -94,14 +97,18 @@
     .lesson-link { width: 100%; text-align: left; margin-top: 6px; border-color: transparent; }
     .lesson-link.active { color: #fff; border-color: rgba(110,231,200,.5); background: rgba(23,125,114,.24); }
     .sidebar-footer { margin-top: auto; padding: 16px 20px; color: var(--muted); font-size: .72rem; border-top: 1px solid var(--line); }
-    main { min-width: 0; position: relative; overflow: hidden; }
+    main { min-width: 0; min-height: 0; position: relative; overflow: hidden; }
     #lesson-container { width: 100%; height: 100%; }
-    .lesson-shell { display: grid; grid-template-columns: minmax(0, 1fr) 390px; width: 100%; height: 100%; }
-    .stage { position: relative; min-width: 0; overflow: hidden; background: radial-gradient(circle at 46% 38%, #173345, #07111f 70%); }
+    /* grid-template-rows 必须显式约束为 minmax(0, 1fr)：默认的 auto 行会被
+       控制面板内容撑高，导致页面整体超出视口，在 1024×768 投影上被迫滚动。
+       配合下面的 min-height: 0，让面板内部滚动而不是把整页撑开。 */
+    .lesson-shell { display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: minmax(0, 1fr); width: 100%; height: 100%; }
+    .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(circle at 46% 38%, #173345, #07111f 70%); }
     .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     .control-panel {
       padding: 74px 20px 24px;
       overflow-y: auto;
+      min-height: 0;
       background: #0c1b2a;
       border-left: 1px solid var(--line);
     }
@@ -135,6 +142,9 @@
     .wide { grid-column: 1 / -1; }
     .check-row { justify-content: flex-start !important; cursor: pointer; }
     .check-row input { width: 20px; height: 20px; accent-color: var(--primary); }
+    /* 控制变量法中被锁定的参数：明确标出"已锁定"，避免学生误以为坏了。 */
+    .lock-tag { color: #f2c14e; font-size: .68rem; font-weight: 400; margin-left: 6px; }
+    input[type="range"]:disabled { opacity: .38; cursor: not-allowed; }
     .editor-card {
       padding: 12px;
       border: 1px solid rgba(110,231,200,.28);
@@ -178,6 +188,18 @@
     .tip-drawer h3 { color: var(--primary); font-size: .95rem; margin: 24px 0 9px; }
     .tip-drawer p, .tip-drawer li { color: #cbd5e1; line-height: 1.7; font-size: .86rem; }
     .formula { padding: 14px; margin: 9px 0; border-radius: 10px; background: #0b1324; border-left: 3px solid var(--primary); font-family: Cambria, serif; }
+    /* 教材「思考与讨论」问题：做成醒目的提问卡片，方便老师逐条抛给学生。 */
+    .tip-drawer ul.discussions { list-style: none; padding: 0; margin: 0; counter-reset: discuss; }
+    .tip-drawer ul.discussions li {
+      counter-increment: discuss; position: relative;
+      margin-bottom: 10px; padding: 12px 14px 12px 42px;
+      border-radius: 10px; border-left: 3px solid #f2c14e;
+      background: rgba(242,193,78,.09); color: #e2e8f0;
+    }
+    .tip-drawer ul.discussions li::before {
+      content: "问" counter(discuss); position: absolute; left: 12px; top: 12px;
+      color: #f2c14e; font-weight: 700; font-size: .74rem;
+    }
     .toast {
       position: fixed; z-index: 80; left: 50%; bottom: 28px; transform: translate(-50%, 20px);
       padding: 12px 18px; border: 1px solid rgba(251,191,36,.5); border-radius: 10px;
@@ -456,6 +478,47 @@
       return AppState.lowPower ? 1 : Math.min(raw, 2);
     }
 
+    // ------------------------------------------------------------------
+    // 二维课程共用的画布绘制工具。均为纯函数、不持有任何状态，
+    // 画布尺寸、动画帧与事件监听仍由各课程自行管理，互不耦合。
+    // ------------------------------------------------------------------
+    function cLine(ctx, x1, y1, x2, y2, color = '#64748b', width = 1) {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+    }
+
+    function cText(ctx, value, x, y, color = '#cbd5e1', size = 14, align = 'left') {
+      ctx.fillStyle = color;
+      ctx.font = `${size}px "Microsoft YaHei", sans-serif`;
+      ctx.textAlign = align;
+      ctx.fillText(value, x, y);
+    }
+
+    // 带箭头的矢量线：力、速度等矢量的统一画法。
+    function cArrow(ctx, x1, y1, x2, y2, color = '#22d3ee', width = 2, head = 11) {
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const bodyX = x2 - Math.cos(angle) * head * .85;
+      const bodyY = y2 - Math.sin(angle) * head * .85;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(bodyX, bodyY);
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - Math.cos(angle - .42) * head, y2 - Math.sin(angle - .42) * head);
+      ctx.lineTo(x2 - Math.cos(angle + .42) * head, y2 - Math.sin(angle + .42) * head);
+      ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+    }
+
+    // 直角坐标网格：给图像区域使用，返回绘图区边界供课程换算坐标。
+    function cGrid(ctx, left, top, right, bottom, color = 'rgba(100,116,139,.28)') {
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = left; x <= right; x += 34) { ctx.moveTo(x, top); ctx.lineTo(x, bottom); }
+      for (let y = top; y <= bottom; y += 26) { ctx.moveTo(left, y); ctx.lineTo(right, y); }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function registerLesson(lesson) {
       const required = ['id', 'title', 'category', 'init', 'destroy', 'resize'];
       if (!required.every(key => lesson[key])) throw new Error('课程接口不完整');
@@ -496,11 +559,16 @@
 
     function updateTips(lesson) {
       const tips = lesson.tips || { goals: [], formulas: [] };
+      // 思考与讨论：直接采用教材各节的「思考与讨论」问题，
+      // 让学生先猜想、再由工具验证，给老师提供提问抓手。
+      const discussions = tips.discussions || [];
       document.getElementById('tip-content').innerHTML = `
         <h3>学习目标</h3>
         <ul>${tips.goals.map(item => `<li>${item}</li>`).join('')}</ul>
         <h3>核心公式</h3>
         ${tips.formulas.map(item => `<div class="formula">${item}</div>`).join('')}
+        ${discussions.length ? `<h3>思考与讨论</h3>
+        <ul class="discussions">${discussions.map(item => `<li>${item}</li>`).join('')}</ul>` : ''}
         ${tips.note ? `<h3>课堂建议</h3><p>${tips.note}</p>` : ''}
       `;
     }
@@ -551,17 +619,40 @@
                 <div>
                   <div class="eyebrow">PHYSIVIZ · 课堂即开即用</div>
                   <h2>让抽象物理规律<br><span>真正“看得见”</span></h2>
-                  <p>为高中物理课堂打造的交互式可视化实验平台。无需安装、无需登录，用严谨模型把电场、振动等抽象概念变成可观察、可操作的课堂体验。</p>
+                  <p>为高中物理课堂打造的交互式可视化实验平台。无需安装、无需登录，用严谨模型把力与运动等抽象规律变成可观察、可操作的课堂体验。</p>
                   <div class="hero-actions">
-                    <button class="primary-action" data-open-lesson="electric-field-3d">开始电场实验</button>
-                    <button data-open-lesson="shm-unit-circle">探索简谐运动</button>
+                    <button class="primary-action" data-open-lesson="uniform-acceleration">开始力学实验</button>
+                    <button data-open-lesson="force-composition">力的合成与分解</button>
                   </div>
                 </div>
                 <div class="orbit-visual" aria-hidden="true">
                   <div class="orbit"></div><div class="orbit orbit-2"></div><div class="orbit-core"></div>
                 </div>
               </div>
-              <h2 class="section-heading">选择一个可视化课程</h2>
+              <h2 class="section-heading">必修第一册 · 力学</h2>
+              <div class="course-cards">
+                <article class="course-card">
+                  <div class="course-icon">↗</div><h3>匀变速直线运动</h3>
+                  <p>调整初速度与加速度，用可调分割数的矩形逐步逼近，看见 v-t 图线下的面积就是位移。</p>
+                  <button data-open-lesson="uniform-acceleration">进入实验 →</button>
+                </article>
+                <article class="course-card">
+                  <div class="course-icon">▲</div><h3>力的合成与分解</h3>
+                  <p>拖动两个分力矢量，实时看到平行四边形与对角线上的合力。</p>
+                  <button data-open-lesson="force-composition">进入实验 →</button>
+                </article>
+                <article class="course-card">
+                  <div class="course-icon">⊙</div><h3>牛顿第二定律探究</h3>
+                  <p>用控制变量法探究 a 与 F、m 的关系，并亲眼看到未平衡摩擦力时图线为何不过原点。</p>
+                  <button data-open-lesson="newton-second-law">进入实验 →</button>
+                </article>
+                <article class="course-card">
+                  <div class="course-icon">↕</div><h3>超重与失重</h3>
+                  <p>坐一趟电梯，观察体重计读数如何随加速度变化，而重力始终不变。</p>
+                  <button data-open-lesson="weightlessness">进入实验 →</button>
+                </article>
+              </div>
+              <h2 class="section-heading">其他课程</h2>
               <div class="course-cards">
                 <article class="course-card">
                   <div class="course-icon">⚡</div><h3>电场线与合等势面</h3>
@@ -1909,7 +2000,1330 @@
       };
     })();
 
+    // ==================================================================
+    // 人教版必修第一册 · 第二章 匀变速直线运动的研究
+    // 核心教学点：v-t 图像与时间轴围成的面积等于位移。
+    // 教材用"小矩形越窄越接近"的微元与极限思想引入，这里把它做成
+    // 可调分割数的动画：n 增大时矩形面积和收敛到精确位移。
+    // ==================================================================
+    const UniformAccelerationLesson = (() => {
+      let root, canvas, ctx, animationId = 0, resizeObserver;
+      let v0 = 0, accel = 2, time = 0, running = true, lastTime = 0;
+      let slices = 5, graphMode = 'vt';
+      let el = {};
+      const TOTAL_TIME = 5;
+      const listeners = [];
+
+      function listen(target, type, handler) {
+        target.addEventListener(type, handler);
+        listeners.push(() => target.removeEventListener(type, handler));
+      }
+
+      // 匀变速直线运动的基本关系：v = v₀ + at，x = v₀t + ½at²。
+      function stateAt(t) {
+        return safeRun(() => ({
+          v: v0 + accel * t,
+          x: v0 * t + .5 * accel * t * t
+        })) || { v: 0, x: 0 };
+      }
+
+      // 左端点矩形法求面积和。教材刻意取左端点：加速运动时面积和偏小，
+      // 正好对应教材"位移就少算了"的说法，n 增大后收敛到真实位移。
+      function rectanglesArea(tEnd, n) {
+        if (n <= 0 || tEnd <= 0) return 0;
+        const dt = tEnd / n;
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += (v0 + accel * (i * dt)) * dt;
+        return sum;
+      }
+
+      // 求出 [0, T] 内位移与速度的极值，用于把运动示意和图像完整落在画布内。
+      function extremes() {
+        const xs = [0, v0 * TOTAL_TIME + .5 * accel * TOTAL_TIME * TOTAL_TIME];
+        const vs = [v0, v0 + accel * TOTAL_TIME];
+        // 速度在区间内变号时，位移在该时刻取极值，必须一并纳入范围。
+        if (Math.abs(accel) > 1e-6) {
+          const tv = -v0 / accel;
+          if (tv > 0 && tv < TOTAL_TIME) {
+            xs.push(v0 * tv + .5 * accel * tv * tv);
+            vs.push(0);
+          }
+        }
+        return {
+          xMin: Math.min.apply(null, xs),
+          xMax: Math.max.apply(null, xs),
+          vMax: Math.max(Math.max.apply(null, vs.map(Math.abs)), 1)
+        };
+      }
+
+      function draw() {
+        if (!canvas || !ctx) return;
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !h) return;
+        ctx.clearRect(0, 0, w, h);
+        const data = stateAt(time);
+        const range = extremes();
+
+        // ---------------- 上半：运动示意 ----------------
+        const motionH = Math.min(h * .3, 200);
+        ctx.fillStyle = 'rgba(15,23,42,.32)'; ctx.fillRect(0, 0, w, motionH);
+        const trackY = motionH * .66;
+        const padL = 52, padR = 52;
+        const span = Math.max(range.xMax - range.xMin, .001);
+        const toTrack = x => padL + (x - range.xMin) / span * (w - padL - padR);
+
+        cLine(ctx, padL - 18, trackY, w - padR + 18, trackY, '#475569', 3);
+        // 起点刻度：位移的参考零点。
+        const originX = toTrack(0);
+        cLine(ctx, originX, trackY - 14, originX, trackY + 14, '#94a3b8', 2);
+        cText(ctx, '起点', originX, trackY + 34, '#94a3b8', 13, 'center');
+
+        const bodyX = toTrack(data.x);
+        // 位移标注：从起点指向当前所在位置。
+        if (Math.abs(bodyX - originX) > 2) {
+          cLine(ctx, originX, trackY - 26, bodyX, trackY - 26, '#f2c14e', 2);
+          cText(ctx, 'x = ' + data.x.toFixed(2) + ' m', (originX + bodyX) / 2, trackY - 34, '#f2c14e', 13, 'center');
+        }
+
+        // 运动物体：一个小车方块。
+        ctx.fillStyle = '#fb7185';
+        ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 16;
+        ctx.beginPath();
+        const bw = 34, bh = 20;
+        if (ctx.roundRect) { ctx.roundRect(bodyX - bw / 2, trackY - bh - 4, bw, bh, 5); }
+        else { ctx.rect(bodyX - bw / 2, trackY - bh - 4, bw, bh); }
+        ctx.fill(); ctx.shadowBlur = 0;
+
+        // 速度矢量：长度随速率变化，方向随符号翻转。
+        const vLen = Math.min(Math.abs(data.v) / range.vMax, 1) * 74 + 12;
+        if (Math.abs(data.v) > .01) {
+          const dir = data.v > 0 ? 1 : -1;
+          cArrow(ctx, bodyX, trackY - 14, bodyX + dir * vLen, trackY - 14, '#22d3ee', 3, 11);
+          cText(ctx, 'v', bodyX + dir * (vLen + 14), trackY - 10, '#22d3ee', 14, dir > 0 ? 'left' : 'right');
+        }
+
+        // ---------------- 下半：图像 ----------------
+        const gTop = motionH + 26, gBottom = h - 42;
+        const gLeft = 66, gRight = w - 34;
+        const isVt = graphMode === 'vt';
+        const yMax = isVt ? range.vMax * 1.18 : Math.max(Math.abs(range.xMin), Math.abs(range.xMax), 1) * 1.18;
+        const midY = (gTop + gBottom) / 2;
+        const toT = t => gLeft + t / TOTAL_TIME * (gRight - gLeft);
+        const toVal = val => midY - val / yMax * (gBottom - gTop) / 2;
+
+        cGrid(ctx, gLeft, gTop, gRight, gBottom);
+        cLine(ctx, gLeft, midY, gRight, midY, '#94a3b8', 1.6);
+        cLine(ctx, gLeft, gTop, gLeft, gBottom, '#94a3b8', 1.6);
+        // 轴标签画在绘图区内部，避免右对齐时文字向左溢出画布被裁切。
+        cText(ctx, isVt ? 'v /(m·s⁻¹)' : 'x /m', gLeft + 10, gTop + 16, '#cbd5e1', 13, 'left');
+        cText(ctx, 't /s', gRight - 6, midY + 22, '#cbd5e1', 13, 'right');
+        cText(ctx, 'O', gLeft - 10, midY + 18, '#94a3b8', 13, 'right');
+
+        // 时间轴刻度。
+        for (let t = 1; t <= TOTAL_TIME; t++) {
+          cLine(ctx, toT(t), midY - 4, toT(t), midY + 4, '#94a3b8', 1.2);
+          cText(ctx, String(t), toT(t), midY + 20, '#94a3b8', 12, 'center');
+        }
+
+        if (isVt) {
+          // 精确位移：图线与时间轴围成的面积，用半透明多边形填充。
+          ctx.beginPath();
+          ctx.moveTo(toT(0), midY);
+          ctx.lineTo(toT(0), toVal(v0));
+          for (let i = 1; i <= 60; i++) {
+            const t = time * i / 60;
+            ctx.lineTo(toT(t), toVal(v0 + accel * t));
+          }
+          ctx.lineTo(toT(time), midY);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(34,211,238,.20)'; ctx.fill();
+
+          // 矩形分割：教材微元法的可视化。
+          if (time > 0 && slices > 0) {
+            const dt = time / slices;
+            ctx.fillStyle = 'rgba(242,193,78,.34)';
+            ctx.strokeStyle = 'rgba(242,193,78,.85)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < slices; i++) {
+              const tL = i * dt;
+              const yL = toVal(v0 + accel * tL);
+              const xL = toT(tL), xR = toT(tL + dt);
+              ctx.beginPath();
+              ctx.rect(xL, Math.min(yL, midY), Math.max(xR - xL, .5), Math.abs(yL - midY));
+              ctx.fill(); ctx.stroke();
+            }
+          }
+
+          // v-t 图线及其当前时刻的点。
+          ctx.beginPath();
+          ctx.moveTo(toT(0), toVal(v0));
+          ctx.lineTo(toT(TOTAL_TIME), toVal(v0 + accel * TOTAL_TIME));
+          ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.beginPath(); ctx.arc(toT(time), toVal(data.v), 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#fb7185'; ctx.fill();
+          cText(ctx, '面积 = 位移', gRight - 6, gTop + 18, '#f2c14e', 13, 'right');
+        } else {
+          // x-t 图像：匀变速运动对应抛物线。
+          ctx.beginPath();
+          for (let i = 0; i <= 120; i++) {
+            const t = TOTAL_TIME * i / 120;
+            const px = toT(t), py = toVal(v0 * t + .5 * accel * t * t);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3; ctx.stroke();
+          // 已走过的部分加深，表示当前进度。
+          ctx.beginPath();
+          for (let i = 0; i <= 120; i++) {
+            const t = time * i / 120;
+            const px = toT(t), py = toVal(v0 * t + .5 * accel * t * t);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.beginPath(); ctx.arc(toT(time), toVal(data.x), 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#fb7185'; ctx.fill();
+          cText(ctx, '抛物线：斜率 = 速度', gRight - 6, gTop + 18, '#22d3ee', 13, 'right');
+        }
+
+        // ---------------- 读数 ----------------
+        const exact = data.x;
+        const approx = rectanglesArea(time, slices);
+        el.t.textContent = time.toFixed(2);
+        el.v.textContent = data.v.toFixed(2);
+        el.x.textContent = exact.toFixed(2);
+        el.sum.textContent = approx.toFixed(2);
+        el.exact.textContent = exact.toFixed(2);
+        el.diff.textContent = (exact - approx).toFixed(3);
+      }
+
+      function animate(timestamp) {
+        animationId = requestAnimationFrame(animate);
+        const dt = Math.min((timestamp - lastTime) / 1000 || 0, .05);
+        lastTime = timestamp;
+        if (running) {
+          time += dt;
+          if (time >= TOTAL_TIME) { time = TOTAL_TIME; running = false; el.pause.textContent = '继续'; }
+        }
+        draw();
+      }
+
+      function resizeCanvas() {
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const ratio = renderPixelRatio();
+        canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+        canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        draw();
+      }
+
+      function reset() {
+        time = 0; running = true; lastTime = 0;
+        if (el.pause) el.pause.textContent = '暂停';
+      }
+
+      return {
+        id: 'uniform-acceleration',
+        title: '匀变速直线运动',
+        category: '匀变速直线运动',
+        tips: {
+          goals: ['理解匀变速直线运动中 v = v₀ + at 与 x = v₀t + ½at² 的含义', '认识 v-t 图像下图线与时间轴围成的面积等于位移', '体会"分割越细、矩形面积和越接近真实位移"的极限思想'],
+          formulas: ['v = v₀ + at', 'x = v₀t + ½at²', 'v-t 图线下面积 = 位移'],
+          discussions: [
+            'v-t 图像中，图线与时间轴围成的面积表示什么？为什么可以用面积求位移？',
+            '把矩形分割数 n 从 1 调到 60，观察"矩形面积和"与"精确位移"的差值如何变化。这说明什么？',
+            '当加速度为负值时，矩形面积和比真实位移偏大还是偏小？和加速时相反吗？'
+          ],
+          note: '建议先让学生预测再拖动 n：n=1 时误差最大，逐步增大 n 观察收敛，自然引出极限思想。'
+        },
+        init(container) {
+          root = document.createElement('div');
+          root.className = 'lesson-shell';
+          root.innerHTML = `
+            <section class="stage"><canvas aria-label="匀变速直线运动动画与速度时间图像"></canvas></section>
+            <aside class="control-panel">
+              <h2>匀变速直线运动</h2>
+              <div class="subtitle">v-t 图线与时间轴围成的面积等于位移</div>
+              <div class="control-group">
+                <label for="uaV0"><span>初速度 v₀</span><span class="value" id="uaV0Value">0.0 m/s</span></label>
+                <input id="uaV0" type="range" min="-8" max="8" step="0.5" value="0">
+              </div>
+              <div class="control-group">
+                <label for="uaAccel"><span>加速度 a</span><span class="value" id="uaAccelValue">2.0 m/s²</span></label>
+                <input id="uaAccel" type="range" min="-4" max="4" step="0.2" value="2">
+              </div>
+              <div class="control-group">
+                <label for="uaSlices"><span>矩形分割数 n</span><span class="value" id="uaSlicesValue">5</span></label>
+                <input id="uaSlices" type="range" min="1" max="60" step="1" value="5">
+              </div>
+              <div class="control-group button-grid">
+                <button id="uaPause">暂停</button>
+                <button id="uaReset">重新开始</button>
+              </div>
+              <div class="control-group">
+                <div class="control-title">图像</div>
+                <div class="button-grid">
+                  <button id="uaModeVt" class="active">v-t 图像</button>
+                  <button id="uaModeXt">x-t 图像</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <div class="control-title">实时读数</div>
+                <div class="readouts">
+                  <div class="readout"><span>时间 t</span><b id="uaT">0.00</b></div>
+                  <div class="readout"><span>速度 v</span><b id="uaV">0.00</b></div>
+                  <div class="readout"><span>位移 x</span><b id="uaX">0.00</b></div>
+                </div>
+                <div class="readouts" style="margin-top:8px">
+                  <div class="readout"><span>矩形面积和</span><b id="uaSum">0.00</b></div>
+                  <div class="readout"><span>精确位移</span><b id="uaExact">0.00</b></div>
+                  <div class="readout"><span>差值</span><b id="uaDiff">0.000</b></div>
+                </div>
+              </div>
+            </aside>`;
+          container.appendChild(root);
+          canvas = root.querySelector('canvas');
+          ctx = canvas.getContext('2d');
+          v0 = 0; accel = 2; slices = 5; graphMode = 'vt';
+          el = {
+            t: root.querySelector('#uaT'), v: root.querySelector('#uaV'), x: root.querySelector('#uaX'),
+            sum: root.querySelector('#uaSum'), exact: root.querySelector('#uaExact'), diff: root.querySelector('#uaDiff'),
+            pause: root.querySelector('#uaPause')
+          };
+          reset();
+          const v0Input = root.querySelector('#uaV0');
+          listen(v0Input, 'input', () => {
+            v0 = Number(v0Input.value);
+            root.querySelector('#uaV0Value').textContent = v0.toFixed(1) + ' m/s';
+            reset();
+          });
+          const accelInput = root.querySelector('#uaAccel');
+          listen(accelInput, 'input', () => {
+            accel = Number(accelInput.value);
+            root.querySelector('#uaAccelValue').textContent = accel.toFixed(1) + ' m/s²';
+            reset();
+          });
+          const sliceInput = root.querySelector('#uaSlices');
+          listen(sliceInput, 'input', () => {
+            slices = Number(sliceInput.value);
+            root.querySelector('#uaSlicesValue').textContent = slices;
+          });
+          listen(root.querySelector('#uaPause'), 'click', () => {
+            running = !running;
+            el.pause.textContent = running ? '暂停' : '继续';
+          });
+          listen(root.querySelector('#uaReset'), 'click', reset);
+          const vtBtn = root.querySelector('#uaModeVt'), xtBtn = root.querySelector('#uaModeXt');
+          listen(vtBtn, 'click', () => {
+            graphMode = 'vt'; vtBtn.classList.add('active'); xtBtn.classList.remove('active');
+          });
+          listen(xtBtn, 'click', () => {
+            graphMode = 'xt'; xtBtn.classList.add('active'); vtBtn.classList.remove('active');
+          });
+          if (typeof ResizeObserver === 'function') {
+            resizeObserver = new ResizeObserver(resizeCanvas);
+            resizeObserver.observe(canvas.parentElement);
+          } else {
+            listen(window, 'resize', resizeCanvas);
+          }
+          resizeCanvas();
+          animationId = requestAnimationFrame(animate);
+        },
+        destroy() {
+          cancelAnimationFrame(animationId);
+          listeners.splice(0).forEach(remove => remove());
+          if (resizeObserver) resizeObserver.disconnect();
+          root = canvas = ctx = resizeObserver = null;
+          el = {};
+        },
+        resize() { resizeCanvas(); }
+      };
+    })();
+
+    // ==================================================================
+    // 人教版必修第一册 · 第三章 相互作用——力（力的合成和分解）
+    // 核心教学点：平行四边形定则。两个力合成时以它们为邻边作平行四边形，
+    // 对角线即合力；同时说明合力范围 |F₁−F₂| ≤ F ≤ F₁+F₂。
+    // ==================================================================
+    const ForceCompositionLesson = (() => {
+      let root, canvas, ctx, animationId = 0, resizeObserver;
+      let f1 = { mag: 6, ang: 30 }, f2 = { mag: 8, ang: -40 };
+      let showParallelogram = true, showComponents = false;
+      let dragging = null, activePointer = null;
+      let el = {};
+      const listeners = [];
+
+      function listen(target, type, handler) {
+        target.addEventListener(type, handler);
+        listeners.push(() => target.removeEventListener(type, handler));
+      }
+
+      // 把力换算成画布坐标下的矢量（画布 y 轴向下，因此取负号翻转）。
+      function vectorOf(force, scale) {
+        const rad = force.ang * Math.PI / 180;
+        return { x: force.mag * Math.cos(rad) * scale, y: -force.mag * Math.sin(rad) * scale };
+      }
+
+      // 合力大小由余弦定理给出：F² = F₁² + F₂² + 2F₁F₂cosθ。
+      function resultant() {
+        const d = (f2.ang - f1.ang) * Math.PI / 180;
+        const mag = Math.sqrt(f1.mag * f1.mag + f2.mag * f2.mag + 2 * f1.mag * f2.mag * Math.cos(d));
+        const x = f1.mag * Math.cos(f1.ang * Math.PI / 180) + f2.mag * Math.cos(f2.ang * Math.PI / 180);
+        const y = f1.mag * Math.sin(f1.ang * Math.PI / 180) + f2.mag * Math.sin(f2.ang * Math.PI / 180);
+        const ang = Math.atan2(y, x) * 180 / Math.PI;
+        // 两力夹角取 0°~180°，始终显示它们之间的锐/钝角。
+        let between = Math.abs(f1.ang - f2.ang) % 360;
+        if (between > 180) between = 360 - between;
+        return { mag, ang, between };
+      }
+
+      function geometry() {
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        return {
+          w, h,
+          ox: w * .46, oy: h * .52,
+          scale: Math.min(w, h) * .34 / 12
+        };
+      }
+
+      function draw() {
+        if (!canvas || !ctx) return;
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !h) return;
+        ctx.clearRect(0, 0, w, h);
+        const g = geometry();
+        const { ox, oy, scale } = g;
+        const v1 = vectorOf(f1, scale), v2 = vectorOf(f2, scale);
+        const a1 = { x: ox + v1.x, y: oy + v1.y };
+        const a2 = { x: ox + v2.x, y: oy + v2.y };
+        const rs = resultant();
+        const vr = vectorOf({ mag: rs.mag, ang: rs.ang }, scale);
+        const tipR = { x: ox + vr.x, y: oy + vr.y };
+
+        // 坐标参考线
+        cLine(ctx, 0, oy, w, oy, 'rgba(100,116,139,.30)');
+        cLine(ctx, ox, 0, ox, h, 'rgba(100,116,139,.30)');
+
+        // 平行四边形：以 F₁、F₂ 为邻边，对角线即合力。
+        if (showParallelogram) {
+          ctx.save();
+          ctx.setLineDash([7, 6]);
+          cLine(ctx, a1.x, a1.y, tipR.x, tipR.y, 'rgba(148,163,184,.75)', 2);
+          cLine(ctx, a2.x, a2.y, tipR.x, tipR.y, 'rgba(148,163,184,.75)', 2);
+          ctx.restore();
+        }
+
+        // 正交分解：把合力投影到两个互相垂直的方向上。
+        if (showComponents) {
+          ctx.save();
+          ctx.setLineDash([5, 5]);
+          cLine(ctx, tipR.x, tipR.y, tipR.x, oy, 'rgba(110,231,200,.7)', 1.6);
+          cLine(ctx, tipR.x, tipR.y, ox, tipR.y, 'rgba(110,231,200,.7)', 1.6);
+          ctx.restore();
+          const fx = rs.mag * Math.cos(rs.ang * Math.PI / 180);
+          const fy = rs.mag * Math.sin(rs.ang * Math.PI / 180);
+          cText(ctx, 'Fx=' + fx.toFixed(2) + ' N', (tipR.x + ox) / 2, oy + (tipR.y > oy ? 18 : -10), '#6ee7c8', 13, 'center');
+          cText(ctx, 'Fy=' + fy.toFixed(2) + ' N', tipR.x + 10, (tipR.y + oy) / 2, '#6ee7c8', 13, 'left');
+        }
+
+        // 三个力矢量：F₁、F₂ 与合力 F。
+        cArrow(ctx, ox, oy, a1.x, a1.y, '#22d3ee', 3.4, 13);
+        cArrow(ctx, ox, oy, a2.x, a2.y, '#f2c14e', 3.4, 13);
+        cArrow(ctx, ox, oy, tipR.x, tipR.y, '#fb7185', 3.4, 13);
+
+        cText(ctx, 'F₁ = ' + f1.mag.toFixed(1) + ' N', a1.x + 12, a1.y - 8, '#22d3ee', 14, 'left');
+        cText(ctx, 'F₂ = ' + f2.mag.toFixed(1) + ' N', a2.x + 12, a2.y + 18, '#f2c14e', 14, 'left');
+        // 合力标签放在箭头外侧，避免压在平行四边形虚线上。
+        const rightSide = tipR.x >= ox;
+        cText(ctx, 'F = ' + rs.mag.toFixed(2) + ' N',
+          tipR.x + (rightSide ? 16 : -16), tipR.y - 12, '#fb7185', 15, rightSide ? 'left' : 'right');
+
+        // 力的夹角圆弧，直观显示两力方向差异。
+        if (rs.between > 1) {
+          const r0 = Math.min(52, scale * 2.4);
+          const aStart = -f1.ang * Math.PI / 180;
+          const aEnd = -f2.ang * Math.PI / 180;
+          ctx.beginPath();
+          ctx.arc(ox, oy, r0, Math.min(aStart, aEnd), Math.max(aStart, aEnd));
+          ctx.strokeStyle = 'rgba(148,163,184,.85)'; ctx.lineWidth = 2; ctx.stroke();
+          cText(ctx, 'θ = ' + rs.between.toFixed(0) + '°',
+            ox + Math.cos((aStart + aEnd) / 2) * (r0 + 30),
+            oy + Math.sin((aStart + aEnd) / 2) * (r0 + 30), '#e2e8f0', 14, 'center');
+        }
+
+        // 可拖动手柄：提示端点可以被拖动。
+        [[a1, '#22d3ee'], [a2, '#f2c14e']].forEach(([pt, color]) => {
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+          ctx.fillStyle = color; ctx.globalAlpha = .9; ctx.fill(); ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#07111f'; ctx.lineWidth = 2; ctx.stroke();
+        });
+
+        // 原点
+        ctx.beginPath(); ctx.arc(ox, oy, 5, 0, Math.PI * 2); ctx.fillStyle = '#e2e8f0'; ctx.fill();
+
+        // ---------------- 读数 ----------------
+        const lo = Math.abs(f1.mag - f2.mag), hi = f1.mag + f2.mag;
+        el.f1.textContent = f1.mag.toFixed(1) + ' N';
+        el.f2.textContent = f2.mag.toFixed(1) + ' N';
+        el.f.textContent = rs.mag.toFixed(2) + ' N';
+        el.theta.textContent = rs.between.toFixed(0) + '°';
+        el.range.textContent = lo.toFixed(1) + ' ~ ' + hi.toFixed(1) + ' N';
+      }
+
+      function animate() {
+        animationId = requestAnimationFrame(animate);
+        draw();
+      }
+
+      function resizeCanvas() {
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const ratio = renderPixelRatio();
+        canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+        canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        draw();
+      }
+
+      // 把画布坐标换算回力的大小与方向；超出量程时截断到滑块范围。
+      function forceFromPoint(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const g = geometry();
+        const px = clientX - rect.left - g.ox;
+        const py = clientY - rect.top - g.oy;
+        const mag = Math.max(.5, Math.min(10, Math.hypot(px, py) / g.scale));
+        // 画布 y 轴向下，转成数学习惯的逆时针正角。
+        const ang = Math.atan2(-py, px) * 180 / Math.PI;
+        return { mag, ang };
+      }
+
+      function syncSliders() {
+        root.querySelector('#fcF1').value = f1.mag;
+        root.querySelector('#fcF2').value = f2.mag;
+        root.querySelector('#fcF1Value').textContent = f1.mag.toFixed(1) + ' N';
+        root.querySelector('#fcF2Value').textContent = f2.mag.toFixed(1) + ' N';
+      }
+
+      function bindDrag() {
+        // Pointer Events 同时覆盖鼠标与触摸一体机，无需分别处理。
+        const tipPositions = () => {
+          const g = geometry();
+          const v1 = vectorOf(f1, g.scale), v2 = vectorOf(f2, g.scale);
+          return [
+            { key: 'f1', x: g.ox + v1.x, y: g.oy + v1.y },
+            { key: 'f2', x: g.ox + v2.x, y: g.oy + v2.y }
+          ];
+        };
+
+        listen(canvas, 'pointerdown', event => {
+          const rect = canvas.getBoundingClientRect();
+          const px = event.clientX - rect.left, py = event.clientY - rect.top;
+          // 命中判定放宽到 34px，方便触摸屏手指操作。
+          let best = null, bestDist = 34;
+          tipPositions().forEach(t => {
+            const d = Math.hypot(t.x - px, t.y - py);
+            if (d < bestDist) { bestDist = d; best = t.key; }
+          });
+          if (!best) return;
+          dragging = best;
+          activePointer = event.pointerId;
+          try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* 忽略 */ }
+          event.preventDefault();
+        });
+
+        listen(canvas, 'pointermove', event => {
+          if (!dragging || event.pointerId !== activePointer) return;
+          const next = forceFromPoint(event.clientX, event.clientY);
+          if (dragging === 'f1') f1 = next; else f2 = next;
+          syncSliders();
+          event.preventDefault();
+        });
+
+        const endDrag = event => {
+          if (event.pointerId !== activePointer) return;
+          dragging = null; activePointer = null;
+        };
+        listen(canvas, 'pointerup', endDrag);
+        listen(canvas, 'pointercancel', endDrag);
+      }
+
+      return {
+        id: 'force-composition',
+        title: '力的合成与分解',
+        category: '相互作用——力',
+        tips: {
+          goals: ['理解合力与分力的等效替代关系', '会用平行四边形定则求两个力的合力', '知道合力大小的取值范围与两力夹角的关系'],
+          formulas: ['平行四边形定则：以 F₁、F₂ 为邻边作平行四边形，对角线即合力 F', 'F = √(F₁² + F₂² + 2F₁F₂cosθ)', '合力范围：|F₁ − F₂| ≤ F ≤ F₁ + F₂'],
+          discussions: [
+            '两个力的大小一定时，改变它们的夹角，合力的大小如何变化？夹角多大时合力最大？多大时最小？',
+            '合力一定比分力大吗？请举出一个合力比分力小的例子，并用本工具验证。',
+            '把合力沿两个互相垂直的方向分解（正交分解），两个分力与合力的大小关系是怎样的？'
+          ],
+          note: '让学生先拖动 F₁、F₂ 把夹角调到 0°、90°、180° 三种情形，记录合力读数，再归纳合力范围。'
+        },
+        init(container) {
+          root = document.createElement('div');
+          root.className = 'lesson-shell';
+          root.innerHTML = `
+            <section class="stage">
+              <div class="mode-hint">拖动箭头端点，可直接改变力的大小和方向</div>
+              <canvas aria-label="力的合成与分解矢量图"></canvas>
+            </section>
+            <aside class="control-panel">
+              <h2>力的合成与分解</h2>
+              <div class="subtitle">以两力为邻边作平行四边形，对角线即合力</div>
+              <div class="control-group">
+                <label for="fcF1"><span>F₁ 大小</span><span class="value" id="fcF1Value">6.0 N</span></label>
+                <input id="fcF1" type="range" min="0.5" max="10" step="0.1" value="6">
+              </div>
+              <div class="control-group">
+                <label for="fcF2"><span>F₂ 大小</span><span class="value" id="fcF2Value">8.0 N</span></label>
+                <input id="fcF2" type="range" min="0.5" max="10" step="0.1" value="8">
+              </div>
+              <div class="control-group">
+                <label for="fcTheta"><span>两力夹角 θ</span><span class="value" id="fcThetaValue">70°</span></label>
+                <input id="fcTheta" type="range" min="0" max="180" step="1" value="70">
+              </div>
+              <div class="control-group button-grid">
+                <button id="fcP0">夹角 0°</button>
+                <button id="fcP90">夹角 90°</button>
+              </div>
+              <div class="control-group button-grid">
+                <button id="fcP180">夹角 180°</button>
+                <button id="fcReset">恢复默认</button>
+              </div>
+              <div class="control-group">
+                <label class="check-row" for="fcShowPara">
+                  <input id="fcShowPara" type="checkbox" checked><span>显示平行四边形</span>
+                </label>
+                <label class="check-row" for="fcShowComp">
+                  <input id="fcShowComp" type="checkbox"><span>显示正交分解</span>
+                </label>
+              </div>
+              <div class="control-group">
+                <div class="control-title">实时读数</div>
+                <div class="readouts">
+                  <div class="readout"><span>F₁</span><b id="fcR1">6.0 N</b></div>
+                  <div class="readout"><span>F₂</span><b id="fcR2">8.0 N</b></div>
+                  <div class="readout"><span>合力 F</span><b id="fcRF">0.00 N</b></div>
+                </div>
+                <div class="readouts" style="margin-top:8px">
+                  <div class="readout"><span>夹角 θ</span><b id="fcRTheta">70°</b></div>
+                  <div class="readout" style="grid-column: span 2;"><span>合力范围 |F₁−F₂| ~ F₁+F₂</span><b id="fcRRange">2.0 ~ 14.0 N</b></div>
+                </div>
+              </div>
+            </aside>`;
+          container.appendChild(root);
+          canvas = root.querySelector('canvas');
+          ctx = canvas.getContext('2d');
+          f1 = { mag: 6, ang: 30 }; f2 = { mag: 8, ang: -40 };
+          dragging = null; activePointer = null;
+          el = {
+            f1: root.querySelector('#fcR1'), f2: root.querySelector('#fcR2'),
+            f: root.querySelector('#fcRF'), theta: root.querySelector('#fcRTheta'),
+            range: root.querySelector('#fcRRange')
+          };
+
+          const f1Input = root.querySelector('#fcF1'), f2Input = root.querySelector('#fcF2');
+          listen(f1Input, 'input', () => {
+            f1 = { mag: Number(f1Input.value), ang: f1.ang };
+            syncSliders();
+          });
+          listen(f2Input, 'input', () => {
+            f2 = { mag: Number(f2Input.value), ang: f2.ang };
+            syncSliders();
+          });
+          const thetaInput = root.querySelector('#fcTheta');
+          listen(thetaInput, 'input', () => {
+            const theta = Number(thetaInput.value);
+            root.querySelector('#fcThetaValue').textContent = theta + '°';
+            // 保持 F₁ 方向不变，按夹角重新确定 F₂ 的方向。
+            f2 = { mag: f2.mag, ang: f1.ang - theta };
+          });
+          const preset = theta => () => {
+            thetaInput.value = theta;
+            root.querySelector('#fcThetaValue').textContent = theta + '°';
+            f2 = { mag: f2.mag, ang: f1.ang - theta };
+          };
+          listen(root.querySelector('#fcP0'), 'click', preset(0));
+          listen(root.querySelector('#fcP90'), 'click', preset(90));
+          listen(root.querySelector('#fcP180'), 'click', preset(180));
+          listen(root.querySelector('#fcReset'), 'click', () => {
+            f1 = { mag: 6, ang: 30 }; f2 = { mag: 8, ang: -40 };
+            thetaInput.value = 70;
+            root.querySelector('#fcThetaValue').textContent = '70°';
+            syncSliders();
+          });
+          const para = root.querySelector('#fcShowPara');
+          listen(para, 'change', () => { showParallelogram = para.checked; });
+          const comp = root.querySelector('#fcShowComp');
+          listen(comp, 'change', () => { showComponents = comp.checked; });
+
+          syncSliders();
+          bindDrag();
+          if (typeof ResizeObserver === 'function') {
+            resizeObserver = new ResizeObserver(resizeCanvas);
+            resizeObserver.observe(canvas.parentElement);
+          } else {
+            listen(window, 'resize', resizeCanvas);
+          }
+          resizeCanvas();
+          animationId = requestAnimationFrame(animate);
+        },
+        destroy() {
+          cancelAnimationFrame(animationId);
+          listeners.splice(0).forEach(remove => remove());
+          if (resizeObserver) resizeObserver.disconnect();
+          root = canvas = ctx = resizeObserver = null;
+          dragging = null; activePointer = null; el = {};
+        },
+        resize() { resizeCanvas(); }
+      };
+    })();
+
+    // ==================================================================
+    // 人教版必修第一册 · 第四章 运动和力的关系（实验：探究加速度与力、
+    // 质量的关系 + 牛顿第二定律）
+    // 核心教学点：控制变量法。保持质量不变探究 a 与 F 的关系，保持拉力
+    // 不变探究 a 与 1/m 的关系。教材特别强调必须先把摩擦力平衡掉，
+    // 否则图线不过原点——这里做成可切换的变量让学生亲眼看到。
+    // ==================================================================
+    const NewtonSecondLawLesson = (() => {
+      let root, canvas, ctx, animationId = 0, resizeObserver;
+      let mass = 2, force = 4, balanceFriction = true;
+      let mode = 'aF', running = true, lastTime = 0, cartPos = 0;
+      let points = [];
+      let el = {};
+      const G = 9.8;          // 重力加速度
+      const MU = .2;          // 未平衡摩擦力时桌面的动摩擦因数
+      const listeners = [];
+
+      function listen(target, type, handler) {
+        target.addEventListener(type, handler);
+        listeners.push(() => target.removeEventListener(type, handler));
+      }
+
+      // 由牛顿第二定律求加速度：a = (F − f)/m。
+      // 平衡摩擦力后 f = 0；未平衡时 f = μmg，图线将不过原点。
+      function acceleration(m = mass, f = force) {
+        const value = safeRun(() => {
+          const friction = balanceFriction ? 0 : MU * m * G;
+          return Math.max(0, (f - friction) / m);
+        });
+        // 兼容旧版 Edge：避免 ?? 空值合并，safeRun 出错时返回 null。
+        return value === null || value === undefined ? 0 : value;
+      }
+
+      function frictionForce(m = mass) {
+        return balanceFriction ? 0 : MU * m * G;
+      }
+
+      // 当前模式下横轴应取的物理量。
+      function abscissa() {
+        return mode === 'aF' ? force : 1 / mass;
+      }
+
+      function draw() {
+        if (!canvas || !ctx) return;
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !h) return;
+        ctx.clearRect(0, 0, w, h);
+        const a = acceleration();
+
+        // ---------------- 上半：实验装置 ----------------
+        const appH = Math.min(h * .44, 300);
+        ctx.fillStyle = 'rgba(15,23,42,.32)'; ctx.fillRect(0, 0, w, appH);
+        const trackY = appH * .52;
+        const padL = 58, padR = 96;
+        const trackRight = w - padR;
+        cLine(ctx, padL - 26, trackY, trackRight, trackY, '#475569', 4);
+        cText(ctx, '小车', padL - 26, trackY + 30, '#94a3b8', 13, 'left');
+
+        // 小车：位置随加速度推进，速度越快推进越明显。
+        const travel = trackRight - padL - 46;
+        const cartX = padL + cartPos * travel;
+        ctx.fillStyle = '#fb7185';
+        ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 14;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(cartX, trackY - 34, 52, 28, 6);
+        else ctx.rect(cartX, trackY - 34, 52, 28);
+        ctx.fill(); ctx.shadowBlur = 0;
+        cText(ctx, 'm', cartX + 26, trackY - 14, '#07111f', 14, 'center');
+
+        // 细绳与定滑轮、悬挂砝码
+        const pulleyX = trackRight + 6, pulleyY = trackY - 16;
+        cLine(ctx, cartX + 52, trackY - 22, pulleyX, pulleyY, '#cbd5e1', 2);
+        ctx.beginPath(); ctx.arc(pulleyX, pulleyY, 11, 0, Math.PI * 2);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.5; ctx.stroke();
+        const weightY = pulleyY + 46;
+        cLine(ctx, pulleyX + 11, pulleyY, pulleyX + 11, weightY, '#cbd5e1', 2);
+        ctx.fillStyle = '#f2c14e';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(pulleyX - 2, weightY, 26, 22, 4);
+        else ctx.rect(pulleyX - 2, weightY, 26, 22);
+        ctx.fill();
+        cText(ctx, 'F', pulleyX + 11, weightY + 16, '#07111f', 13, 'center');
+
+        // 小车受力：拉力向右，摩擦力向左（未平衡时）
+        cArrow(ctx, cartX + 26, trackY - 48, cartX + 26 + Math.min(force * 11, 96), trackY - 48, '#22d3ee', 3, 12);
+        cText(ctx, 'F = ' + force.toFixed(1) + ' N', cartX + 26, trackY - 58, '#22d3ee', 13, 'center');
+        const f = frictionForce();
+        if (f > .01) {
+          cArrow(ctx, cartX + 26, trackY + 10, cartX + 26 - Math.min(f * 11, 96), trackY + 10, '#f87171', 3, 12);
+          cText(ctx, 'f = ' + f.toFixed(2) + ' N', cartX + 26, trackY + 34, '#f87171', 13, 'center');
+        }
+        cText(ctx, 'a = ' + a.toFixed(2) + ' m/s²', w / 2, appH - 22, '#6ee7c8', 17, 'center');
+        if (!balanceFriction) {
+          cText(ctx, '未平衡摩擦力：图线不过原点', w / 2, appH - 4, '#f87171', 13, 'center');
+        }
+
+        // ---------------- 下半：图像 ----------------
+        const gTop = appH + 30, gBottom = h - 44, gLeft = 74, gRight = w - 40;
+        const xMax = mode === 'aF' ? 10 : 2;
+        const aNow = Math.max(a, 1);
+        const dataMax = points.reduce((mx, p) => Math.max(mx, p.y), 0);
+        // 纵轴上限必须覆盖理论线在横轴末端的取值，否则图线会冲出画面顶部。
+        const lineEnd = mode === 'aF'
+          ? Math.max(0, (xMax - frictionForce(mass)) / mass)
+          : Math.max(0, (force - frictionForce(1 / xMax)) / (1 / xMax));
+        const yMax = Math.max(4, Math.ceil(Math.max(aNow, dataMax, lineEnd) * 1.1));
+        const toX = v => gLeft + v / xMax * (gRight - gLeft);
+        const toY = v => gBottom - v / yMax * (gBottom - gTop);
+
+        cGrid(ctx, gLeft, gTop, gRight, gBottom);
+        cLine(ctx, gLeft, gBottom, gRight, gBottom, '#94a3b8', 1.6);
+        cLine(ctx, gLeft, gTop, gLeft, gBottom, '#94a3b8', 1.6);
+        // 纵轴标签放左上，横轴标签放右下，避免两个标签挤在同一处。
+        cText(ctx, 'a /(m·s⁻²)', gLeft + 8, gTop + 16, '#cbd5e1', 13, 'left');
+        cText(ctx, mode === 'aF' ? 'F /N' : '1/m /kg⁻¹', gRight - 6, gBottom - 10, '#cbd5e1', 13, 'right');
+
+        // 理论图线：a = F/m（平衡摩擦力）或 a = (F − μmg)/m（未平衡）。
+        ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const xv = xMax * i / 100;
+          // 反向换算回 F 与 m，才能套用同一套牛顿第二定律表达式。
+          const mForLine = mode === 'aF' ? mass : (xv > 0 ? 1 / xv : 1e9);
+          const fForLine = mode === 'aF' ? xv : force;
+          const yv = Math.max(0, (fForLine - frictionForce(mForLine)) / mForLine);
+          if (!isFinite(yv)) continue;
+          const px = toX(xv), py = toY(yv);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = 'rgba(110,231,200,.75)'; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 未平衡摩擦力时标出横轴截距，直观说明图线为何不过原点。
+        if (!balanceFriction) {
+          const intercept = mode === 'aF' ? MU * mass * G : null;
+          if (intercept !== null && intercept <= xMax) {
+            cLine(ctx, toX(intercept), gBottom - 6, toX(intercept), gBottom + 6, '#f87171', 2);
+            cText(ctx, '截距 ' + intercept.toFixed(2) + ' N', toX(intercept), gBottom - 12, '#f87171', 12, 'center');
+          }
+        }
+
+        // 已记录的数据点
+        points.forEach(p => {
+          ctx.beginPath(); ctx.arc(toX(p.x), toY(p.y), 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#f2c14e'; ctx.fill();
+        });
+
+        // 当前状态点
+        const cx0 = abscissa();
+        ctx.beginPath(); ctx.arc(toX(cx0), toY(a), 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#fb7185'; ctx.fill();
+        ctx.strokeStyle = '#07111f'; ctx.lineWidth = 2; ctx.stroke();
+
+        // ---------------- 读数 ----------------
+        el.m.textContent = mass.toFixed(1) + ' kg';
+        el.f.textContent = force.toFixed(1) + ' N';
+        el.a.textContent = a.toFixed(2);
+        el.net.textContent = (force - frictionForce()).toFixed(2) + ' N';
+        el.count.textContent = String(points.length);
+      }
+
+      function animate(timestamp) {
+        animationId = requestAnimationFrame(animate);
+        const dt = Math.min((timestamp - lastTime) / 1000 || 0, .05);
+        lastTime = timestamp;
+        if (running) {
+          // 小车位移按 x = ½at² 推进；到轨道尽头后回到起点重新演示。
+          cartPos += acceleration() * dt * .12;
+          if (cartPos > 1) cartPos = 0;
+        }
+        draw();
+      }
+
+      function resizeCanvas() {
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const ratio = renderPixelRatio();
+        canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+        canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        draw();
+      }
+
+      // 控制变量法：探究 a 与 F 的关系时锁定质量，探究 a 与 1/m 时锁定拉力。
+      function applyModeLocks() {
+        const massInput = root.querySelector('#nlMass');
+        const forceInput = root.querySelector('#nlForce');
+        const lockMass = mode === 'aF';
+        massInput.disabled = lockMass;
+        forceInput.disabled = !lockMass;
+        root.querySelector('#nlMassLock').hidden = !lockMass;
+        root.querySelector('#nlForceLock').hidden = lockMass;
+      }
+
+      function setMode(next) {
+        mode = next;
+        points = [];
+        cartPos = 0;
+        root.querySelector('#nlModeAF').classList.toggle('active', next === 'aF');
+        root.querySelector('#nlModeInvM').classList.toggle('active', next === 'invM');
+        applyModeLocks();
+      }
+
+      return {
+        id: 'newton-second-law',
+        title: '牛顿第二定律探究',
+        category: '运动和力的关系',
+        tips: {
+          goals: ['经历控制变量法探究加速度与力、质量关系的过程', '理解 a = F/m 中加速度与合外力成正比、与质量成反比', '认识平衡摩擦力的必要性'],
+          formulas: ['F = ma', 'a = F / m', '未平衡摩擦力时 a = (F − μmg) / m，图线在 F 轴上有截距'],
+          discussions: [
+            '实验中为什么要先"平衡摩擦力"？如果没有平衡，a-F 图线会是什么样子？请用工具验证你的判断。',
+            '探究 a 与 F 的关系时，为什么必须保持小车质量不变？改变质量会带来什么影响？',
+            '在 a-1/m 图像中，图线是一条过原点的直线。这说明加速度与质量成什么关系？'
+          ],
+          note: '建议先故意关闭"平衡摩擦力"，让学生看到图线不过原点，再打开对比，印象最深。'
+        },
+        init(container) {
+          root = document.createElement('div');
+          root.className = 'lesson-shell';
+          root.innerHTML = `
+            <section class="stage"><canvas aria-label="牛顿第二定律实验装置与加速度图像"></canvas></section>
+            <aside class="control-panel">
+              <h2>牛顿第二定律探究</h2>
+              <div class="subtitle">控制变量法：探究 a 与 F、m 的关系</div>
+              <div class="control-group">
+                <div class="control-title">探究内容</div>
+                <div class="button-grid">
+                  <button id="nlModeAF" class="active">a 与 F 的关系</button>
+                  <button id="nlModeInvM">a 与 1/m 的关系</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <label for="nlMass"><span>小车质量 m <b id="nlMassLock" class="lock-tag" hidden>已锁定</b></span><span class="value" id="nlMassValue">2.0 kg</span></label>
+                <input id="nlMass" type="range" min="0.5" max="4" step="0.1" value="2" disabled>
+              </div>
+              <div class="control-group">
+                <label for="nlForce"><span>拉力 F <b id="nlForceLock" class="lock-tag" hidden>已锁定</b></span><span class="value" id="nlForceValue">4.0 N</span></label>
+                <input id="nlForce" type="range" min="0.5" max="10" step="0.1" value="4">
+              </div>
+              <div class="control-group">
+                <label class="check-row"><input id="nlBalance" type="checkbox" checked>平衡摩擦力</label>
+              </div>
+              <div class="control-group button-grid">
+                <button id="nlRecord">记录数据点</button>
+                <button id="nlClear">清空数据</button>
+              </div>
+              <div class="control-group">
+                <div class="control-title">实时读数</div>
+                <div class="readouts">
+                  <div class="readout"><span>质量 m</span><b id="nlRMass">2.0 kg</b></div>
+                  <div class="readout"><span>拉力 F</span><b id="nlRForce">4.0 N</b></div>
+                  <div class="readout"><span>加速度 a</span><b id="nlRA">2.00</b></div>
+                </div>
+                <div class="readouts" style="margin-top:8px">
+                  <div class="readout"><span>合外力 F−f</span><b id="nlRNet">4.00 N</b></div>
+                  <div class="readout" style="grid-column: span 2;"><span>已记录数据点</span><b id="nlRCount">0</b></div>
+                </div>
+              </div>
+            </aside>`;
+          container.appendChild(root);
+          canvas = root.querySelector('canvas');
+          ctx = canvas.getContext('2d');
+          mass = 2; force = 4; balanceFriction = true; mode = 'aF';
+          points = []; cartPos = 0; running = true;
+          el = {
+            m: root.querySelector('#nlRMass'), f: root.querySelector('#nlRForce'),
+            a: root.querySelector('#nlRA'), net: root.querySelector('#nlRNet'),
+            count: root.querySelector('#nlRCount')
+          };
+
+          const massInput = root.querySelector('#nlMass');
+          listen(massInput, 'input', () => {
+            mass = Number(massInput.value);
+            root.querySelector('#nlMassValue').textContent = mass.toFixed(1) + ' kg';
+          });
+          const forceInput = root.querySelector('#nlForce');
+          listen(forceInput, 'input', () => {
+            force = Number(forceInput.value);
+            root.querySelector('#nlForceValue').textContent = force.toFixed(1) + ' N';
+          });
+          const balance = root.querySelector('#nlBalance');
+          listen(balance, 'change', () => { balanceFriction = balance.checked; });
+          listen(root.querySelector('#nlModeAF'), 'click', () => setMode('aF'));
+          listen(root.querySelector('#nlModeInvM'), 'click', () => setMode('invM'));
+          listen(root.querySelector('#nlRecord'), 'click', () => {
+            const x = abscissa(), y = acceleration();
+            points.push({ x, y });
+            if (points.length > 40) points.shift();
+            showToast('已记录 (' + x.toFixed(2) + ', ' + y.toFixed(2) + ')');
+          });
+          listen(root.querySelector('#nlClear'), 'click', () => { points = []; });
+
+          applyModeLocks();
+          if (typeof ResizeObserver === 'function') {
+            resizeObserver = new ResizeObserver(resizeCanvas);
+            resizeObserver.observe(canvas.parentElement);
+          } else {
+            listen(window, 'resize', resizeCanvas);
+          }
+          resizeCanvas();
+          animationId = requestAnimationFrame(animate);
+        },
+        destroy() {
+          cancelAnimationFrame(animationId);
+          listeners.splice(0).forEach(remove => remove());
+          if (resizeObserver) resizeObserver.disconnect();
+          root = canvas = ctx = resizeObserver = null;
+          points = []; el = {};
+        },
+        resize() { resizeCanvas(); }
+      };
+    })();
+
+    // ==================================================================
+    // 人教版必修第一册 · 第四章 运动和力的关系（超重和失重）
+    // 核心教学点：视重是体重计受到的压力的读数。以向上为正方向，
+    // 由 FN − mg = ma 得 FN = m(g + a)：a 向上时超重，a 向下时失重，
+    // a = −g 时完全失重。重力本身始终不变。
+    // ==================================================================
+    const WeightlessnessLesson = (() => {
+      let root, canvas, ctx, animationId = 0, resizeObserver;
+      let mass = 50, accelMag = 2, scenario = 'upAccel';
+      let running = true, lastTime = 0, time = 0;
+      let velocity = 0, carPos = .18, history = [];
+      let journeyIndex = 0, journeyElapsed = 0;
+      let el = {};
+      const G = 9.8;
+      const WINDOW = 12;   // FN-t 图像显示最近 12 秒
+      const listeners = [];
+
+      function listen(target, type, handler) {
+        target.addEventListener(type, handler);
+        listeners.push(() => target.removeEventListener(type, handler));
+      }
+
+      // 各情景的竖直加速度（向上为正）。带 sign 的情景即教材中
+      // "加速上升/减速下降→超重，减速上升/加速下降→失重"的对应关系。
+      const SIGN = { still: 0, upAccel: 1, upSteady: 0, upDecel: -1, downAccel: -1, downSteady: 0, downDecel: 1 };
+      const JOURNEY = {
+        journeyUp: [
+          { label: '加速上升', sign: 1, dur: 2.5 },
+          { label: '匀速上升', sign: 0, dur: 3 },
+          { label: '减速上升', sign: -1, dur: 2.5 },
+          { label: '停止', sign: 0, dur: 1.2 }
+        ],
+        journeyDown: [
+          { label: '加速下降', sign: -1, dur: 2.5 },
+          { label: '匀速下降', sign: 0, dur: 3 },
+          { label: '减速下降', sign: 1, dur: 2.5 },
+          { label: '停止', sign: 0, dur: 1.2 }
+        ]
+      };
+
+      function isJourney() { return scenario === 'journeyUp' || scenario === 'journeyDown'; }
+
+      function currentAccel() {
+        const value = safeRun(() => {
+          if (scenario === 'freefall') return -G;
+          if (isJourney()) {
+            const plan = JOURNEY[scenario];
+            return (plan[Math.min(journeyIndex, plan.length - 1)].sign || 0) * accelMag;
+          }
+          return (SIGN[scenario] || 0) * accelMag;
+        });
+        // 兼容旧版 Edge：避免 ?? 空值合并，safeRun 出错时返回 null。
+        return value === null || value === undefined ? 0 : value;
+      }
+
+      function currentLabel() {
+        if (scenario === 'freefall') return '自由下落（完全失重）';
+        if (isJourney()) return JOURNEY[scenario][Math.min(journeyIndex, JOURNEY[scenario].length - 1)].label;
+        return {
+          still: '静止', upAccel: '加速上升', upSteady: '匀速上升', upDecel: '减速上升',
+          downAccel: '加速下降', downSteady: '匀速下降', downDecel: '减速下降'
+        }[scenario] || '静止';
+      }
+
+      // 视重：体重计读数为支持力（压力）大小 FN = m(g + a)。
+      function apparentWeight(a = currentAccel()) {
+        return Math.max(0, mass * (G + a));
+      }
+
+      function stateName(a, fn) {
+        if (fn <= .01) return '完全失重';
+        if (a > .01) return '超重';
+        if (a < -.01) return '失重';
+        return '平衡（视重 = 重力）';
+      }
+
+      function draw() {
+        if (!canvas || !ctx) return;
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !h) return;
+        ctx.clearRect(0, 0, w, h);
+        const a = currentAccel();
+        const fn = apparentWeight(a);
+        const weight = mass * G;
+
+        // ---------------- 上半：电梯与体重计 ----------------
+        const topH = Math.min(h * .52, 350);
+        ctx.fillStyle = 'rgba(15,23,42,.32)'; ctx.fillRect(0, 0, w, topH);
+        const shaftX = w * .26, shaftW = Math.min(w * .2, 160);
+        const shaftTop = 22, shaftBottom = topH - 16;
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 3;
+        ctx.strokeRect(shaftX - shaftW / 2, shaftTop, shaftW, shaftBottom - shaftTop);
+        cText(ctx, '电梯井', shaftX, shaftBottom + 4, '#94a3b8', 12, 'center');
+
+        // 轿厢位置：按运动学积分推进，越界后回绕，便于持续演示。
+        const travel = shaftBottom - shaftTop - 116;
+        const carY = shaftTop + 8 + carPos * Math.max(travel, 10);
+        const carW = shaftW - 16, carH = 104;
+        ctx.fillStyle = 'rgba(23,125,114,.20)';
+        ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(shaftX - carW / 2, carY, carW, carH, 8);
+        else ctx.rect(shaftX - carW / 2, carY, carW, carH);
+        ctx.fill(); ctx.stroke();
+
+        // 轿厢里的人（简化人形）
+        const personX = shaftX, headY = carY + 34;
+        ctx.beginPath(); ctx.arc(personX, headY, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#e2e8f0'; ctx.fill();
+        cLine(ctx, personX, headY + 9, personX, headY + 40, '#e2e8f0', 4);
+        cLine(ctx, personX - 10, headY + 46, personX + 10, headY + 46, '#e2e8f0', 4);
+
+        // 体重计秤台
+        const scaleY = carY + carH - 12;
+        cLine(ctx, shaftX - 26, scaleY, shaftX + 26, scaleY, '#f2c14e', 4);
+        cText(ctx, fn.toFixed(0) + ' N', shaftX, scaleY + 16, '#f2c14e', 13, 'center');
+
+        // 受力：重力 mg 向下、支持力 FN 向上。两者按同一比例绘制，
+        // 长度既能直接对比，又按面板高度归一化以免侵入下方图像区。
+        const scalePx = Math.min(150, topH * .34) / Math.max(weight, fn, 1);
+        const centerY = headY + 22;
+        cArrow(ctx, shaftX + shaftW / 2 + 26, centerY, shaftX + shaftW / 2 + 26, centerY + weight * scalePx, '#fb7185', 3, 11);
+        cText(ctx, 'mg = ' + weight.toFixed(0) + ' N', shaftX + shaftW / 2 + 34, centerY + weight * scalePx / 2, '#fb7185', 13, 'left');
+        cArrow(ctx, shaftX - shaftW / 2 - 26, scaleY, shaftX - shaftW / 2 - 26, scaleY - fn * scalePx, '#22d3ee', 3, 11);
+        cText(ctx, 'FN = ' + fn.toFixed(0) + ' N', shaftX - shaftW / 2 - 34, scaleY - fn * scalePx / 2, '#22d3ee', 13, 'right');
+
+        // 状态与加速度
+        const state = stateName(a, fn);
+        const stateColor = state === '超重' ? '#f2c14e' : (state === '完全失重' ? '#f87171' : (state === '失重' ? '#22d3ee' : '#6ee7c8'));
+        cText(ctx, currentLabel(), w - 26, 40, '#e2e8f0', 16, 'right');
+        cText(ctx, 'a = ' + a.toFixed(1) + ' m/s²', w - 26, 66, '#94a3b8', 14, 'right');
+        cText(ctx, state, w - 26, 96, stateColor, 20, 'right');
+
+        // ---------------- 下半：FN-t 图像 ----------------
+        const gTop = topH + 26, gBottom = h - 42, gLeft = 72, gRight = w - 34;
+        const maxFn = Math.max(weight * 1.9, fn * 1.15, 1);
+        const toX = t => gRight - (time - t) / WINDOW * (gRight - gLeft);
+        const toY = v => gBottom - v / maxFn * (gBottom - gTop);
+
+        cGrid(ctx, gLeft, gTop, gRight, gBottom);
+        cLine(ctx, gLeft, gBottom, gRight, gBottom, '#94a3b8', 1.6);
+        cLine(ctx, gLeft, gTop, gLeft, gBottom, '#94a3b8', 1.6);
+        cText(ctx, 'FN /N', gLeft + 8, gTop + 16, '#cbd5e1', 13, 'left');
+        cText(ctx, 't /s', gRight - 6, gBottom - 10, '#cbd5e1', 13, 'right');
+
+        // 重力参考线：无论超重失重，mg 始终不变。
+        cLine(ctx, gLeft, toY(weight), gRight, toY(weight), 'rgba(251,113,133,.9)', 2);
+        cText(ctx, 'mg = ' + weight.toFixed(0) + ' N（恒定）', gRight - 8, toY(weight) - 8, '#fb7185', 12, 'right');
+
+        // FN 曲线：高于 mg 的部分为超重，低于 mg 为失重。
+        const visible = history.filter(item => item.t >= time - WINDOW);
+        if (visible.length > 1) {
+          ctx.beginPath();
+          visible.forEach((item, index) => {
+            const px = toX(item.t), py = toY(item.fn);
+            if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.6; ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(toX(time), toY(fn), 7, 0, Math.PI * 2);
+        ctx.fillStyle = stateColor; ctx.fill();
+        ctx.strokeStyle = '#07111f'; ctx.lineWidth = 2; ctx.stroke();
+
+        // ---------------- 读数 ----------------
+        el.m.textContent = mass.toFixed(0) + ' kg';
+        el.w.textContent = weight.toFixed(0) + ' N';
+        el.a.textContent = a.toFixed(1) + ' m/s²';
+        el.fn.textContent = fn.toFixed(0) + ' N';
+        el.state.textContent = state;
+        el.state.style.color = stateColor;
+      }
+
+      function animate(timestamp) {
+        animationId = requestAnimationFrame(animate);
+        const dt = Math.min((timestamp - lastTime) / 1000 || 0, .05);
+        lastTime = timestamp;
+        if (running) {
+          // 行程模式按阶段推进，其余情景保持恒定加速度。
+          if (isJourney()) {
+            const plan = JOURNEY[scenario];
+            journeyElapsed += dt;
+            if (journeyElapsed >= plan[journeyIndex].dur) {
+              journeyElapsed = 0;
+              journeyIndex = Math.min(journeyIndex + 1, plan.length - 1);
+            }
+          }
+          time += dt;
+          const a = currentAccel();
+          velocity += a * dt;
+          carPos += velocity * dt * .34;
+          // 轿厢移出井道后回到起始端，继续循环演示。
+          if (carPos > 1) { carPos = 1; velocity = 0; }
+          if (carPos < 0) { carPos = 0; velocity = 0; }
+          history.push({ t: time, fn: apparentWeight(a) });
+          if (history.length > 2400) history.shift();
+        }
+        draw();
+      }
+
+      function resizeCanvas() {
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const ratio = renderPixelRatio();
+        canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+        canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        draw();
+      }
+
+      function reset() {
+        time = 0; velocity = 0; carPos = .18; history = [];
+        journeyIndex = 0; journeyElapsed = 0; lastTime = 0; running = true;
+        if (el.pause) el.pause.textContent = '暂停';
+      }
+
+      return {
+        id: 'weightlessness',
+        title: '超重与失重',
+        category: '运动和力的关系',
+        tips: {
+          goals: ['理解视重是体重计受到的压力的读数，不是重力本身', '会用 FN = m(g + a) 判断超重与失重', '知道完全失重时 FN = 0，而重力依然存在'],
+          formulas: ['以向上为正：FN − mg = ma', 'FN = m(g + a)', 'a 向上 → FN > mg 超重；a 向下 → FN < mg 失重；a = −g → FN = 0 完全失重'],
+          discussions: [
+            '电梯加速下降时，人是"变轻"了吗？人的重力改变了吗？改变的到底是什么？',
+            '在"减速下降"和"加速上升"两种情况下，体重计的读数都比 mg 大吗？请用工具验证并说明原因。',
+            '如果电梯钢缆突然断裂（自由下落），体重计的读数是多少？此时人受到的重力是多少？'
+          ],
+          note: '先用"完整上升行程"跑一遍，让学生观察 FN-t 图中读数相对 mg 的高低变化，再逐段分析对应状态。'
+        },
+        init(container) {
+          root = document.createElement('div');
+          root.className = 'lesson-shell';
+          root.innerHTML = `
+            <section class="stage"><canvas aria-label="电梯中超重与失重的视重变化"></canvas></section>
+            <aside class="control-panel">
+              <h2>超重与失重</h2>
+              <div class="subtitle">体重计读数 FN = m(g + a)，重力 mg 始终不变</div>
+              <div class="control-group">
+                <label for="wlScenario"><span>运动情景</span></label>
+                <select id="wlScenario">
+                  <option value="still">静止</option>
+                  <option value="upAccel" selected>加速上升</option>
+                  <option value="upSteady">匀速上升</option>
+                  <option value="upDecel">减速上升</option>
+                  <option value="downAccel">加速下降</option>
+                  <option value="downSteady">匀速下降</option>
+                  <option value="downDecel">减速下降</option>
+                  <option value="freefall">自由下落（完全失重）</option>
+                  <option value="journeyUp">完整上升行程</option>
+                  <option value="journeyDown">完整下降行程</option>
+                </select>
+              </div>
+              <div class="control-group">
+                <label for="wlAccel"><span>加速度大小 a</span><span class="value" id="wlAccelValue">2.0 m/s²</span></label>
+                <input id="wlAccel" type="range" min="0.5" max="8" step="0.1" value="2">
+              </div>
+              <div class="control-group">
+                <label for="wlMass"><span>人的质量 m</span><span class="value" id="wlMassValue">50 kg</span></label>
+                <input id="wlMass" type="range" min="30" max="90" step="1" value="50">
+              </div>
+              <div class="control-group button-grid">
+                <button id="wlPause">暂停</button>
+                <button id="wlReset">重新开始</button>
+              </div>
+              <div class="control-group">
+                <div class="control-title">实时读数</div>
+                <div class="readouts">
+                  <div class="readout"><span>质量 m</span><b id="wlRMass">50 kg</b></div>
+                  <div class="readout"><span>重力 mg</span><b id="wlRW">490 N</b></div>
+                  <div class="readout"><span>加速度 a</span><b id="wlRA">2.0</b></div>
+                </div>
+                <div class="readouts" style="margin-top:8px">
+                  <div class="readout"><span>视重 FN</span><b id="wlRFN">590 N</b></div>
+                  <div class="readout" style="grid-column: span 2;"><span>状态</span><b id="wlRState">超重</b></div>
+                </div>
+              </div>
+            </aside>`;
+          container.appendChild(root);
+          canvas = root.querySelector('canvas');
+          ctx = canvas.getContext('2d');
+          mass = 50; accelMag = 2; scenario = 'upAccel';
+          el = {
+            m: root.querySelector('#wlRMass'), w: root.querySelector('#wlRW'),
+            a: root.querySelector('#wlRA'), fn: root.querySelector('#wlRFN'),
+            state: root.querySelector('#wlRState'), pause: root.querySelector('#wlPause')
+          };
+
+          const scenarioInput = root.querySelector('#wlScenario');
+          listen(scenarioInput, 'change', () => { scenario = scenarioInput.value; reset(); });
+          const accelInput = root.querySelector('#wlAccel');
+          listen(accelInput, 'input', () => {
+            accelMag = Number(accelInput.value);
+            root.querySelector('#wlAccelValue').textContent = accelMag.toFixed(1) + ' m/s²';
+          });
+          const massInput = root.querySelector('#wlMass');
+          listen(massInput, 'input', () => {
+            mass = Number(massInput.value);
+            root.querySelector('#wlMassValue').textContent = mass + ' kg';
+          });
+          listen(root.querySelector('#wlPause'), 'click', () => {
+            running = !running;
+            el.pause.textContent = running ? '暂停' : '继续';
+          });
+          listen(root.querySelector('#wlReset'), 'click', reset);
+
+          reset();
+          if (typeof ResizeObserver === 'function') {
+            resizeObserver = new ResizeObserver(resizeCanvas);
+            resizeObserver.observe(canvas.parentElement);
+          } else {
+            listen(window, 'resize', resizeCanvas);
+          }
+          resizeCanvas();
+          animationId = requestAnimationFrame(animate);
+        },
+        destroy() {
+          cancelAnimationFrame(animationId);
+          listeners.splice(0).forEach(remove => remove());
+          if (resizeObserver) resizeObserver.disconnect();
+          root = canvas = ctx = resizeObserver = null;
+          history = []; el = {};
+        },
+        resize() { resizeCanvas(); }
+      };
+    })();
+
     registerLesson(HomeLesson);
+    registerLesson(UniformAccelerationLesson);
+    registerLesson(ForceCompositionLesson);
+    registerLesson(NewtonSecondLawLesson);
+    registerLesson(WeightlessnessLesson);
     registerLesson(ElectricFieldLesson);
     registerLesson(SHMLesson);
 
