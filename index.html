@@ -20,21 +20,327 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Physiviz｜高中物理抽象概念可视化教学平台</title>
   <style>
+    /* ==================================================================
+       主题令牌：界面与画布的所有颜色都从这里取值。
+       画布绘制代码（JS）读取同名的 --canvas-* / --curve-* / --three-* 令牌，
+       因此切换主题时界面与画布始终是同一套配色，不会割裂。
+       默认方案由 <html data-theme> 决定，可用侧栏底部切换。
+       ================================================================== */
     :root {
       color-scheme: dark;
-      --bg: #07111f;
+
+      /* 底色与面板 */
+      --bg: var(--bg);
       --panel: rgba(10, 25, 39, .9);
       --panel-solid: #0c1b2a;
-      --line: rgba(163, 190, 199, .16);
+      --input-bg: var(--bg);
+      --surface: rgba(27, 53, 68, .7);
+      --surface-hover: rgba(var(--primary-rgb), .22);
+      --stage-from: #173345;
+      --stage-to: var(--bg);
+
+      /* 文字 */
       --text: #f4f1e8;
+      --text-strong: #ffffff;
+      --text-soft: #cbd5e1;
       --muted: #9eb4bd;
+      --on-accent: var(--bg);
+
+      /* 线条 */
+      --line: rgba(163, 190, 199, .16);
+      --line-strong: rgba(163, 190, 199, .3);
+
+      /* 主色与语义色 */
       --primary: #6ee7c8;
       --primary-deep: #177d72;
       --accent: #f2c14e;
       --positive: #ff7a86;
       --negative: #6fa8ff;
+      --danger: #f87171;
+
+      /* 提示条与错误卡 */
+      --warn-bg: #422006;
+      --warn-line: rgba(251, 191, 36, .5);
+      --warn-text: #fef3c7;
+      --danger-bg: #2b1017;
+      --danger-line: #7f1d1d;
+      --danger-text: #fca5a5;
+
+      /* 二维画布 */
+      --canvas-bg: var(--bg);
+      --canvas-panel: rgba(15, 23, 42, .32);
+      --canvas-grid: rgba(100, 116, 139, .28);
+      --canvas-axis: #64748b;
+      --canvas-line: #475569;
+      --canvas-ref: rgba(100, 116, 139, .3);
+      --canvas-dashed: rgba(148, 163, 184, .75);
+      --canvas-dash-accent: rgba(110, 231, 200, .7);
+      --canvas-muted: #94a3b8;
+      --canvas-text: #cbd5e1;
+      --canvas-text-strong: #e2e8f0;
+      --curve-cyan: #22d3ee;
+      --curve-pink: #fb7185;
+      --curve-amber: #f2c14e;
+      --curve-teal: #6ee7c8;
+      --curve-danger: #f87171;
+
+      /* 三维课程 */
+      --three-fog: var(--bg);
+      --three-grid: #4ba99b;
+      --three-grid-sub: #263d4b;
+      --three-sky: #c8fff1;
+      --three-ground: var(--bg);
+      --three-field: #76bde8;
+      --three-test: #fde047;
+      --three-test-emissive: #eab308;
+      --three-pos: #ff8f99;
+      --three-pos-emissive: #4d1820;
+      --three-neg: #82b6ff;
+      --three-neg-emissive: #112b55;
+
       --radius: 16px;
+      --panel-gap: 20px;
       font-size: 18px;
+    }
+
+    /* 方案 A：明亮课堂 —— 浅底深字，投影仪上最清楚，观感接近教材 */
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #eef2f7;
+      --panel: rgba(255, 255, 255, .95);
+      --panel-solid: #ffffff;
+      --input-bg: #ffffff;
+      --surface: #ffffff;
+      --surface-hover: #e3f1ee;
+      --stage-from: #f9fbfd;
+      --stage-to: #e6edf5;
+      --text: #0f172a;
+      --text-strong: #020617;
+      --text-soft: #334155;
+      --muted: #64748b;
+      --on-accent: #ffffff;
+      --line: #d5dee8;
+      --line-strong: #b3c0cf;
+      --primary: #0d9488;
+      --primary-deep: #0f766e;
+      --accent: #b45309;
+      --positive: #e11d48;
+      --negative: #2563eb;
+      --danger: #dc2626;
+      --warn-bg: #fffbeb;
+      --warn-line: #fbbf24;
+      --warn-text: #92400e;
+      --danger-bg: #fef2f2;
+      --danger-line: #fca5a5;
+      --danger-text: #b91c1c;
+      --canvas-bg: #ffffff;
+      --canvas-panel: rgba(15, 23, 42, .04);
+      --canvas-grid: rgba(100, 116, 139, .2);
+      --canvas-axis: #94a3b8;
+      --canvas-line: #cbd5e1;
+      --canvas-ref: rgba(100, 116, 139, .28);
+      --canvas-dashed: rgba(71, 85, 105, .55);
+      --canvas-dash-accent: rgba(13, 148, 136, .6);
+      --canvas-muted: #64748b;
+      --canvas-text: #334155;
+      --canvas-text-strong: #0f172a;
+      --curve-cyan: #0891b2;
+      --curve-pink: #e11d48;
+      --curve-amber: #b45309;
+      --curve-teal: #0d9488;
+      --curve-danger: #dc2626;
+      --three-fog: #e6edf5;
+      --three-grid: #0d9488;
+      --three-grid-sub: #a8b6c6;
+      --three-sky: #ffffff;
+      --three-ground: #cbd5e1;
+      --three-field: #2563eb;
+      --three-test: #f59e0b;
+      --three-test-emissive: #b45309;
+      --three-pos: #e11d48;
+      --three-pos-emissive: #fecdd3;
+      --three-neg: #2563eb;
+      --three-neg-emissive: #dbeafe;
+    }
+
+    /* 方案 B：精致深色 —— 保留深色气质，但提对比、减噪、加留白 */
+    [data-theme="midnight"] {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: rgba(17, 26, 42, .92);
+      --panel-solid: #131d31;
+      --input-bg: #0b1220;
+      --surface: rgba(38, 52, 74, .62);
+      --surface-hover: rgba(45, 212, 191, .16);
+      --stage-from: #16283c;
+      --stage-to: #0b1220;
+      --text: #f1f5f9;
+      --text-strong: #ffffff;
+      --text-soft: #cbd5e1;
+      --muted: #94a3b8;
+      --on-accent: #06121f;
+      --line: rgba(148, 163, 184, .2);
+      --line-strong: rgba(148, 163, 184, .38);
+      --primary: #2dd4bf;
+      --primary-deep: #0f766e;
+      --accent: #fbbf24;
+      --positive: #fb7185;
+      --negative: #60a5fa;
+      --danger: #f87171;
+      --warn-bg: #3b2606;
+      --warn-line: rgba(251, 191, 36, .5);
+      --warn-text: #fef3c7;
+      --danger-bg: #2a1119;
+      --danger-line: #7f1d1d;
+      --danger-text: #fca5a5;
+      --canvas-bg: #0b1220;
+      --canvas-panel: rgba(148, 163, 184, .07);
+      --canvas-grid: rgba(148, 163, 184, .2);
+      --canvas-axis: #94a3b8;
+      --canvas-line: #64748b;
+      --canvas-ref: rgba(148, 163, 184, .3);
+      --canvas-dashed: rgba(148, 163, 184, .7);
+      --canvas-dash-accent: rgba(45, 212, 191, .7);
+      --canvas-muted: #94a3b8;
+      --canvas-text: #e2e8f0;
+      --canvas-text-strong: #ffffff;
+      --curve-cyan: #22d3ee;
+      --curve-pink: #fb7185;
+      --curve-amber: #fbbf24;
+      --curve-teal: #2dd4bf;
+      --curve-danger: #f87171;
+      --three-fog: #0b1220;
+      --three-grid: #2dd4bf;
+      --three-grid-sub: #334155;
+      --three-sky: #d7fff6;
+      --three-ground: #0b1220;
+      --three-field: #7dd3fc;
+      --three-test: #fde047;
+      --three-test-emissive: #eab308;
+      --three-pos: #fb7185;
+      --three-pos-emissive: #4d1820;
+      --three-neg: #60a5fa;
+      --three-neg-emissive: #112b55;
+    }
+
+    /* 方案 C：高对比深色 —— 仍是深色，但把对比拉到投影仪也能看清 */
+    [data-theme="contrast"] {
+      color-scheme: dark;
+      --bg: #04070d;
+      --panel: rgba(9, 15, 26, .96);
+      --panel-solid: #0a1120;
+      --input-bg: #04070d;
+      --surface: rgba(30, 41, 59, .9);
+      --surface-hover: rgba(45, 212, 191, .24);
+      --stage-from: #0e2135;
+      --stage-to: #04070d;
+      --text: #ffffff;
+      --text-strong: #ffffff;
+      --text-soft: #e8eef6;
+      --muted: #b8c8d8;
+      --on-accent: #04070d;
+      --line: rgba(203, 213, 225, .32);
+      --line-strong: rgba(203, 213, 225, .55);
+      --primary: #5eead4;
+      --primary-deep: #14b8a6;
+      --accent: #fde047;
+      --positive: #fda4af;
+      --negative: #93c5fd;
+      --danger: #fca5a5;
+      --warn-bg: #4a2c05;
+      --warn-line: #fcd34d;
+      --warn-text: #fffbeb;
+      --danger-bg: #3b1219;
+      --danger-line: #fca5a5;
+      --danger-text: #fee2e2;
+      --canvas-bg: #04070d;
+      --canvas-panel: rgba(203, 213, 225, .08);
+      --canvas-grid: rgba(203, 213, 225, .26);
+      --canvas-axis: #cbd5e1;
+      --canvas-line: #94a3b8;
+      --canvas-ref: rgba(203, 213, 225, .38);
+      --canvas-dashed: rgba(226, 232, 240, .85);
+      --canvas-dash-accent: rgba(94, 234, 212, .85);
+      --canvas-muted: #cbd5e1;
+      --canvas-text: #f1f5f9;
+      --canvas-text-strong: #ffffff;
+      --curve-cyan: #67e8f9;
+      --curve-pink: #fda4af;
+      --curve-amber: #fde047;
+      --curve-teal: #5eead4;
+      --curve-danger: #fca5a5;
+      --three-fog: #04070d;
+      --three-grid: #5eead4;
+      --three-grid-sub: #475569;
+      --three-sky: #e6fffb;
+      --three-ground: #04070d;
+      --three-field: #93c5fd;
+      --three-test: #fde047;
+      --three-test-emissive: #facc15;
+      --three-pos: #fda4af;
+      --three-pos-emissive: #5c1a24;
+      --three-neg: #93c5fd;
+      --three-neg-emissive: #17335f;
+    }
+
+    /* 方案 D：纸感浅色 —— 暖白纸面 + 墨色字，接近印刷教材的观感 */
+    [data-theme="paper"] {
+      color-scheme: light;
+      --bg: #faf6ee;
+      --panel: rgba(255, 253, 248, .96);
+      --panel-solid: #fffdf8;
+      --input-bg: #fffdf8;
+      --surface: #fffdf8;
+      --surface-hover: #efe7d7;
+      --stage-from: #fdfbf6;
+      --stage-to: #f0e9dc;
+      --text: #232019;
+      --text-strong: #14120d;
+      --text-soft: #423d33;
+      --muted: #7c7466;
+      --on-accent: #fffdf8;
+      --line: #e3dac7;
+      --line-strong: #cec1a6;
+      --primary: #0f766e;
+      --primary-deep: #115e59;
+      --accent: #b45309;
+      --positive: #be123c;
+      --negative: #1d4ed8;
+      --danger: #b91c1c;
+      --warn-bg: #fdf6e3;
+      --warn-line: #d9b86a;
+      --warn-text: #7c4a03;
+      --danger-bg: #fdf0ee;
+      --danger-line: #e5a9a2;
+      --danger-text: #a02318;
+      --canvas-bg: #fffdf8;
+      --canvas-panel: rgba(120, 100, 70, .06);
+      --canvas-grid: rgba(120, 100, 70, .2);
+      --canvas-axis: #a2957f;
+      --canvas-line: #d6cbb4;
+      --canvas-ref: rgba(120, 100, 70, .28);
+      --canvas-dashed: rgba(90, 78, 60, .55);
+      --canvas-dash-accent: rgba(15, 118, 110, .6);
+      --canvas-muted: #7c7466;
+      --canvas-text: #423d33;
+      --canvas-text-strong: #14120d;
+      --curve-cyan: #0e7490;
+      --curve-pink: #be123c;
+      --curve-amber: #b45309;
+      --curve-teal: #0f766e;
+      --curve-danger: #b91c1c;
+      --three-fog: #f0e9dc;
+      --three-grid: #0f766e;
+      --three-grid-sub: #b3a68d;
+      --three-sky: #fffdf8;
+      --three-ground: #d6cbb4;
+      --three-field: #1d4ed8;
+      --three-test: #d97706;
+      --three-test-emissive: #92400e;
+      --three-pos: #be123c;
+      --three-pos-emissive: #fbd5da;
+      --three-neg: #1d4ed8;
+      --three-neg-emissive: #d7e3fd;
     }
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
@@ -50,13 +356,13 @@
       border-radius: 10px;
       padding: 9px 14px;
       color: var(--text);
-      background: rgba(27, 53, 68, .7);
+      background: var(--surface);
       cursor: pointer;
       transition: .18s ease;
     }
-    button:hover { border-color: var(--primary); background: rgba(23, 125, 114, .22); }
-    button:focus-visible, input:focus-visible { outline: 3px solid rgba(110, 231, 200, .32); outline-offset: 2px; }
-    button.active { border-color: var(--primary); background: var(--primary-deep); box-shadow: 0 0 18px rgba(110, 231, 200, .2); }
+    button:hover { border-color: var(--primary); background: rgba(var(--primary-rgb), .22); }
+    button:focus-visible, input:focus-visible { outline: 3px solid rgba(var(--primary-light-rgb), .32); outline-offset: 2px; }
+    button.active { border-color: var(--primary); background: var(--primary-deep); box-shadow: 0 0 18px rgba(var(--primary-light-rgb), .2); }
     /* 行同样要显式约束：默认 auto 行会被课程内容撑高，而 html/body 是
        overflow: hidden，超出视口的部分会被裁掉且无法滚动，导致 4:3 投影上
        课程控件面板底部的读数完全看不到。约束后改为面板内部滚动。 */
@@ -64,22 +370,22 @@
     .mobile-menu-button {
       display: none; position: absolute; z-index: 42; left: 12px; top: 12px;
       width: 46px; height: 46px; padding: 0; font-size: 1.3rem;
-      background: rgba(7,17,31,.9); backdrop-filter: blur(10px);
+      background: rgba(var(--bg-rgb), .9); backdrop-filter: blur(10px);
     }
-    .mobile-nav-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 18; background: rgba(2,6,23,.68); }
+    .mobile-nav-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 18; background: rgba(var(--backdrop-rgb), .68); }
     .sidebar {
       z-index: 20;
       display: flex;
       flex-direction: column;
       border-right: 1px solid var(--line);
-      background: rgba(7, 17, 31, .92);
+      background: rgba(var(--bg-rgb), .92);
       backdrop-filter: blur(18px);
     }
-    .brand { padding: 26px 22px 20px; border-bottom: 1px solid var(--line); }
+    .brand { padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
     .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: .02em; }
     .brand p { margin: 7px 0 0; color: var(--muted); font-size: .76rem; }
-    #lesson-menu { padding: 16px 12px; overflow: auto; }
-    .category { margin-bottom: 10px; }
+    #lesson-menu { padding: 12px 10px; overflow: auto; }
+    .category { margin-bottom: 6px; }
     .category-toggle {
       width: 100%;
       display: flex;
@@ -94,28 +400,34 @@
     .category.open .category-toggle span:last-child { transform: rotate(90deg); }
     .category-items { display: none; padding: 4px 0 4px 8px; }
     .category.open .category-items { display: block; }
-    .lesson-link { width: 100%; text-align: left; margin-top: 6px; border-color: transparent; }
-    .lesson-link.active { color: #fff; border-color: rgba(110,231,200,.5); background: rgba(23,125,114,.24); }
-    .sidebar-footer { margin-top: auto; padding: 16px 20px; color: var(--muted); font-size: .72rem; border-top: 1px solid var(--line); }
+    .lesson-link { width: 100%; text-align: left; margin-top: 4px; border-color: transparent; }
+    .lesson-link.active { color: var(--text-strong); border-color: rgba(var(--primary-light-rgb), .5); background: rgba(var(--primary-rgb), .24); }
+    .sidebar-footer { margin-top: auto; padding: 12px 14px 14px; color: var(--muted); font-size: .72rem; border-top: 1px solid var(--line); }
+    .theme-label { font-size: .66rem; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
+    .theme-switch { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .theme-switch button { min-height: 32px; padding: 4px 2px; font-size: .7rem; border-radius: 8px; }
+    .theme-switch button.active { background: var(--primary); border-color: var(--primary); color: var(--on-accent); font-weight: 700; }
+    .theme-name { margin-top: 9px; font-size: .7rem; color: var(--primary); }
     main { min-width: 0; min-height: 0; position: relative; overflow: hidden; }
     #lesson-container { width: 100%; height: 100%; }
     /* grid-template-rows 必须显式约束为 minmax(0, 1fr)：默认的 auto 行会被
        控制面板内容撑高，导致页面整体超出视口，在 1024×768 投影上被迫滚动。
        配合下面的 min-height: 0，让面板内部滚动而不是把整页撑开。 */
     .lesson-shell { display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: minmax(0, 1fr); width: 100%; height: 100%; }
-    .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(circle at 46% 38%, #173345, #07111f 70%); }
+    .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(circle at 46% 38%, var(--stage-from), var(--stage-to) 70%); }
     .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     .control-panel {
       padding: 74px 20px 24px;
       overflow-y: auto;
       min-height: 0;
-      background: #0c1b2a;
+      background: var(--panel-solid);
       border-left: 1px solid var(--line);
     }
-    .control-panel h2 { margin: 0 0 6px; font-size: 1.22rem; }
-    .control-panel .subtitle { color: var(--muted); font-size: .78rem; margin-bottom: 22px; line-height: 1.55; }
-    .control-group { padding: 14px 0; border-top: 1px solid var(--line); }
-    .control-group label, .control-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 9px; font-size: .86rem; }
+    .control-panel h2 { margin: 0 0 8px; font-size: 1.32rem; letter-spacing: .01em; }
+    .control-panel .subtitle { color: var(--muted); font-size: .78rem; margin-bottom: 26px; line-height: 1.6; }
+    .control-group { padding: var(--panel-gap) 0; border-top: 1px solid var(--line); }
+    .control-group label, .control-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 11px; font-size: .86rem; }
+    .control-title { color: var(--text); font-weight: 700; letter-spacing: .02em; }
     .value { color: var(--primary); font-variant-numeric: tabular-nums; }
     input[type="range"] { width: 100%; accent-color: var(--primary); min-height: 28px; }
     input[type="number"] {
@@ -125,7 +437,7 @@
       border-radius: 9px;
       padding: 7px 10px;
       color: var(--text);
-      background: rgba(7,17,31,.88);
+      background: rgba(var(--bg-rgb), .88);
     }
     select {
       min-height: 44px;
@@ -134,39 +446,39 @@
       border-radius: 9px;
       padding: 7px 10px;
       color: var(--text);
-      background: #07111f;
+      background: var(--input-bg);
     }
     .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .positive-btn.active { background: #be3045; border-color: #ff8792; }
-    .negative-btn.active { background: #2854b7; border-color: #79a2ff; }
+    .positive-btn.active { background: var(--positive); border-color: var(--positive); color: var(--on-accent); }
+    .negative-btn.active { background: var(--negative); border-color: var(--negative); color: var(--on-accent); }
     .wide { grid-column: 1 / -1; }
     .check-row { justify-content: flex-start !important; cursor: pointer; }
     .check-row input { width: 20px; height: 20px; accent-color: var(--primary); }
     /* 控制变量法中被锁定的参数：明确标出"已锁定"，避免学生误以为坏了。 */
-    .lock-tag { color: #f2c14e; font-size: .68rem; font-weight: 400; margin-left: 6px; }
+    .lock-tag { color: var(--accent); font-size: .68rem; font-weight: 400; margin-left: 6px; }
     input[type="range"]:disabled { opacity: .38; cursor: not-allowed; }
     .editor-card {
       padding: 12px;
-      border: 1px solid rgba(110,231,200,.28);
+      border: 1px solid rgba(var(--primary-light-rgb), .28);
       border-radius: 12px;
-      background: rgba(23,125,114,.08);
+      background: rgba(var(--primary-rgb), .08);
     }
     .editor-card[hidden] { display: none; }
     .status-line { color: var(--muted); font-size: .76rem; line-height: 1.5; }
-    .analysis-card { padding: 12px; border: 1px solid rgba(110,231,200,.22); border-radius: 12px; background: rgba(7,17,31,.52); }
-    .analysis-card canvas { width: 100%; height: 220px; display: block; margin-top: 10px; border-radius: 9px; background: #081420; }
+    .analysis-card { padding: 12px; border: 1px solid rgba(var(--primary-light-rgb), .22); border-radius: 12px; background: rgba(var(--bg-rgb), .52); }
+    .analysis-card canvas { width: 100%; height: 220px; display: block; margin-top: 10px; border-radius: 9px; background: var(--input-bg); }
     .analysis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .analysis-insight { margin-top: 10px; padding: 10px; border-left: 3px solid var(--accent); border-radius: 6px; color: #d8e2df; background: rgba(242,193,78,.08); font-size: .72rem; line-height: 1.55; }
+    .analysis-insight { margin-top: 10px; padding: 10px; border-left: 3px solid var(--accent); border-radius: 6px; color: var(--text-soft); background: rgba(var(--accent-rgb), .08); font-size: .72rem; line-height: 1.55; }
     .mini-label { margin: 9px 0 5px; color: var(--muted); font-size: .72rem; }
     .readouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .readout { padding: 11px 6px; border: 1px solid var(--line); border-radius: 10px; text-align: center; background: rgba(7,17,31,.55); }
-    .readout b { display: block; color: var(--primary); font-size: .9rem; margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .readout span { font-size: .68rem; color: var(--muted); }
+    .readout { padding: 13px 8px; border: 1px solid var(--line); border-radius: 10px; text-align: center; background: rgba(var(--bg-rgb), .55); }
+    .readout b { display: block; color: var(--primary); font-size: 1.04rem; margin-top: 5px; font-variant-numeric: tabular-nums; }
+    .readout span { font-size: .7rem; color: var(--muted); letter-spacing: .01em; }
     .mode-hint {
       position: absolute; left: 50%; top: 22px; transform: translateX(-50%);
       z-index: 5; padding: 9px 15px; max-width: 75%; border: 1px solid var(--line);
-      border-radius: 999px; background: rgba(7,17,31,.8); backdrop-filter: blur(10px);
-      color: #cbd5e1; font-size: .76rem; text-align: center; pointer-events: none;
+      border-radius: 999px; background: rgba(var(--bg-rgb), .8); backdrop-filter: blur(10px);
+      color: var(--text-soft); font-size: .76rem; text-align: center; pointer-events: none;
     }
     .tip-button {
       position: absolute; z-index: 40; right: 20px; top: 18px; width: 46px; height: 46px;
@@ -174,40 +486,40 @@
       box-shadow: 0 8px 24px rgba(0,0,0,.28);
     }
     .tip-button[hidden] { display: none; }
-    .drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 45; background: rgba(2,6,23,.55); }
+    .drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 45; background: rgba(var(--backdrop-rgb), .55); }
     .drawer-backdrop.show { display: block; }
     .tip-drawer {
       position: fixed; z-index: 50; right: 0; top: 0; width: min(430px, 92vw); height: 100%;
       padding: 28px; overflow-y: auto; transform: translateX(102%); transition: transform .25s ease;
-      border-left: 1px solid var(--line); background: #0c1b2a; box-shadow: -18px 0 50px rgba(0,0,0,.3);
+      border-left: 1px solid var(--line); background: var(--panel-solid); box-shadow: -18px 0 50px rgba(0,0,0,.3);
     }
     .tip-drawer.open { transform: translateX(0); }
     .drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
     .drawer-head h2 { margin: 0; }
     .drawer-head button { width: 44px; padding: 0; font-size: 1.3rem; }
     .tip-drawer h3 { color: var(--primary); font-size: .95rem; margin: 24px 0 9px; }
-    .tip-drawer p, .tip-drawer li { color: #cbd5e1; line-height: 1.7; font-size: .86rem; }
-    .formula { padding: 14px; margin: 9px 0; border-radius: 10px; background: #0b1324; border-left: 3px solid var(--primary); font-family: Cambria, serif; }
+    .tip-drawer p, .tip-drawer li { color: var(--text-soft); line-height: 1.7; font-size: .86rem; }
+    .formula { padding: 14px; margin: 9px 0; border-radius: 10px; background: var(--input-bg); border-left: 3px solid var(--primary); font-family: Cambria, serif; }
     /* 教材「思考与讨论」问题：做成醒目的提问卡片，方便老师逐条抛给学生。 */
     .tip-drawer ul.discussions { list-style: none; padding: 0; margin: 0; counter-reset: discuss; }
     .tip-drawer ul.discussions li {
       counter-increment: discuss; position: relative;
       margin-bottom: 10px; padding: 12px 14px 12px 42px;
-      border-radius: 10px; border-left: 3px solid #f2c14e;
-      background: rgba(242,193,78,.09); color: #e2e8f0;
+      border-radius: 10px; border-left: 3px solid var(--accent);
+      background: rgba(var(--accent-rgb), .09); color: var(--text);
     }
     .tip-drawer ul.discussions li::before {
       content: "问" counter(discuss); position: absolute; left: 12px; top: 12px;
-      color: #f2c14e; font-weight: 700; font-size: .74rem;
+      color: var(--accent); font-weight: 700; font-size: .74rem;
     }
     .toast {
       position: fixed; z-index: 80; left: 50%; bottom: 28px; transform: translate(-50%, 20px);
-      padding: 12px 18px; border: 1px solid rgba(251,191,36,.5); border-radius: 10px;
-      background: #422006; color: #fef3c7; opacity: 0; pointer-events: none; transition: .2s;
+      padding: 12px 18px; border: 1px solid var(--warn-line); border-radius: 10px;
+      background: var(--warn-bg); color: var(--warn-text); opacity: 0; pointer-events: none; transition: .2s;
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
-    .error-card { margin: auto; max-width: 560px; padding: 28px; border: 1px solid #7f1d1d; border-radius: 16px; background: #2b1017; }
-    .error-card h2 { margin-top: 0; color: #fca5a5; }
+    .error-card { margin: auto; max-width: 560px; padding: 28px; border: 1px solid var(--danger-line); border-radius: 16px; background: var(--danger-bg); }
+    .error-card h2 { margin-top: 0; color: var(--danger-text); }
     /* 启动失败兜底卡片：仅在主脚本未能启动时显示，样式自包含，
        不依赖任何主脚本生成的类名，保证白屏时也能正常呈现。 */
     .boot-fallback {
@@ -215,22 +527,22 @@
       display: none; position: fixed; z-index: 9999;
       top: 0; right: 0; bottom: 0; left: 0;
       overflow: auto; padding: 32px 20px;
-      background: #07111f; color: #e2e8f0;
+      background: var(--bg); color: var(--text);
       font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
       line-height: 1.75;
     }
     .boot-fallback.show { display: block; }
-    .boot-card { max-width: 640px; margin: 6vh auto; padding: 28px 30px; border: 1px solid #7f1d1d; border-radius: 16px; background: #2b1017; }
-    .boot-card h2 { margin: 0 0 14px; color: #fca5a5; font-size: 1.35rem; }
+    .boot-card { max-width: 640px; margin: 6vh auto; padding: 28px 30px; border: 1px solid var(--danger-line); border-radius: 16px; background: var(--danger-bg); }
+    .boot-card h2 { margin: 0 0 14px; color: var(--danger-text); font-size: 1.35rem; }
     .boot-card ol { margin: 14px 0 0; padding-left: 22px; }
     .boot-card li { margin-bottom: 12px; }
-    .boot-card strong { color: #7dd3fc; }
-    .boot-hint { margin-top: 18px; color: #94a3b8; font-size: .88rem; }
+    .boot-card strong { color: var(--primary); }
+    .boot-hint { margin-top: 18px; color: var(--muted); font-size: .88rem; }
     .home {
       height: 100%; overflow-y: auto;
       background:
-        radial-gradient(circle at 76% 15%, rgba(23,125,114,.2), transparent 30%),
-        radial-gradient(circle at 12% 78%, rgba(242,193,78,.1), transparent 32%),
+        radial-gradient(circle at 76% 15%, rgba(var(--primary-rgb), .2), transparent 30%),
+        radial-gradient(circle at 12% 78%, rgba(var(--accent-rgb), .1), transparent 32%),
         var(--bg);
     }
     .home-inner { width: min(1120px, calc(100% - 56px)); margin: 0 auto; padding: 76px 0 60px; }
@@ -238,7 +550,7 @@
     .eyebrow { color: var(--primary); font-weight: 800; letter-spacing: .12em; font-size: .74rem; }
     .hero h2 { margin: 14px 0 18px; max-width: 720px; font-size: clamp(2.2rem, 5vw, 4.7rem); line-height: 1.08; letter-spacing: -.04em; }
     .hero h2 span { color: var(--primary); }
-    .hero p { max-width: 650px; color: #b9c6d8; line-height: 1.8; font-size: 1rem; }
+    .hero p { max-width: 650px; color: var(--text-soft); line-height: 1.8; font-size: 1rem; }
     .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
     .hero-actions button { min-width: 150px; }
     .primary-action { background: var(--primary-deep); border-color: var(--primary); }
@@ -247,24 +559,24 @@
     @supports not (aspect-ratio: 1 / 1) {
       .orbit-visual { height: min(330px, 80vw); }
     }
-    .orbit { position: absolute; top: 12%; right: 12%; bottom: 12%; left: 12%; border: 1px solid rgba(34,211,238,.35); border-radius: 50%; animation: spin 16s linear infinite; }
+    .orbit { position: absolute; top: 12%; right: 12%; bottom: 12%; left: 12%; border: 1px solid rgba(var(--primary-light-rgb), .35); border-radius: 50%; animation: spin 16s linear infinite; }
     .orbit::before, .orbit::after { content: ""; position: absolute; width: 18px; height: 18px; border-radius: 50%; top: 50%; transform: translateY(-50%); box-shadow: 0 0 24px currentColor; }
     .orbit::before { left: -9px; color: var(--positive); background: currentColor; }
     .orbit::after { right: -9px; color: var(--negative); background: currentColor; }
     .orbit-2 { top: 25%; right: 25%; bottom: 25%; left: 25%; animation-direction: reverse; animation-duration: 11s; transform: rotate(60deg); }
-    .orbit-core { position: absolute; top: 42%; right: 42%; bottom: 42%; left: 42%; border-radius: 50%; background: var(--primary); box-shadow: 0 0 48px rgba(34,211,238,.75); }
+    .orbit-core { position: absolute; top: 42%; right: 42%; bottom: 42%; left: 42%; border-radius: 50%; background: var(--primary); box-shadow: 0 0 48px rgba(var(--primary-light-rgb), .75); }
     @keyframes spin { to { transform: rotate(360deg); } }
     .section-heading { margin: 52px 0 18px; font-size: 1.35rem; }
     .course-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-    .course-card { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(17,27,46,.72); backdrop-filter: blur(12px); }
+    .course-card { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(var(--card-rgb), .72); backdrop-filter: blur(12px); }
     .course-card h3 { margin: 10px 0; }
     .course-card p { min-height: 52px; color: var(--muted); line-height: 1.6; font-size: .82rem; }
     .course-icon { font-size: 1.8rem; }
     .feature-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
-    .feature { padding: 16px; text-align: center; border-radius: 12px; background: rgba(30,41,59,.55); color: #cbd5e1; font-size: .78rem; }
+    .feature { padding: 16px; text-align: center; border-radius: 12px; background: rgba(var(--chip-rgb), .55); color: var(--text-soft); font-size: .78rem; }
     .calculating {
       position: absolute; z-index: 7; left: 50%; bottom: 22px; transform: translateX(-50%);
-      padding: 8px 14px; border-radius: 999px; background: rgba(8,145,178,.9);
+      padding: 8px 14px; border-radius: 999px; background: var(--primary-deep);
       font-size: .74rem; opacity: 0; transition: opacity .2s; pointer-events: none;
     }
     .calculating.show { opacity: 1; }
@@ -290,6 +602,25 @@
       .brand { padding: 16px 18px 12px; }
       .control-panel { padding-top: 56px; }
       .control-group { padding: 10px 0; }
+    }
+    /* 高度紧张时（1366×768、1024×768 等教室投影）进一步压缩侧栏，
+       保证课程菜单尽量完整可见，不必滚动。触控热区仍保持在 40px 以上。 */
+    @media (max-height: 920px) {
+      .brand { padding: 12px 18px 10px; }
+      .brand p { display: none; }
+      .brand h1 { font-size: 1.18rem; }
+      #lesson-menu { padding: 6px 8px; }
+      .category { margin-bottom: 3px; }
+      .category-toggle { min-height: 30px; }
+      /* 窄侧栏下课程名若换行会明显增高，改用单行 + 省略号，
+         保证菜单在不滚动的情况下也能看到全部课程。 */
+      /* 按钮基础 padding 是 9px，会把课程项撑到 45px；短屏下收到 6px，
+         7 个课程共省出约 42px，菜单即可免滚动完整显示。 */
+      .lesson-link { min-height: 36px; margin-top: 3px; padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sidebar-footer { padding: 10px 12px 12px; }
+      /* "配色方案"标题与当前方案名都与按钮文案重复，窄高度下省掉以腾出菜单空间 */
+      .theme-label, .theme-name { display: none; }
+      .theme-switch button { min-height: 32px; }
     }
     @media (max-width: 900px) {
       :root { font-size: 16px; }
@@ -322,7 +653,28 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
     }
-  </style>
+  
+    /* 半透明层次所需的 RGB 分量：旧版 Edge 不支持 color-mix()，
+       因此用"分量变量 + rgba()"的方式派生各种透明度。 */
+    :root, [data-theme="dark"] { --bg-rgb: 7,17,31; --card-rgb: 17,27,46; --chip-rgb: 30,41,59; --backdrop-rgb: 2,6,23; --primary-rgb: 23,125,114; --primary-light-rgb: 110,231,200; --accent-rgb: 242,193,78; }
+    [data-theme="light"] { --bg-rgb: 255,255,255; --card-rgb: 255,255,255; --chip-rgb: 241,245,249; --backdrop-rgb: 15,23,42; --primary-rgb: 13,148,136; --primary-light-rgb: 13,148,136; --accent-rgb: 180,83,9; }
+    [data-theme="midnight"] { --bg-rgb: 11,18,32; --card-rgb: 19,29,49; --chip-rgb: 38,52,74; --backdrop-rgb: 4,8,16; --primary-rgb: 15,118,110; --primary-light-rgb: 45,212,191; --accent-rgb: 251,191,36; }
+    [data-theme="contrast"] { --bg-rgb: 4,7,13; --card-rgb: 10,17,32; --chip-rgb: 30,41,59; --backdrop-rgb: 2,4,8; --primary-rgb: 20,184,166; --primary-light-rgb: 94,234,212; --accent-rgb: 253,224,71; }
+    [data-theme="paper"] { --bg-rgb: 250,246,238; --card-rgb: 255,253,248; --chip-rgb: 243,238,226; --backdrop-rgb: 35,32,25; --primary-rgb: 15,118,110; --primary-light-rgb: 15,118,110; --accent-rgb: 180,83,9; }
+</style>
+  <script>
+  /*
+   * 尽早应用已保存的配色方案（刻意使用 ES5 语法）。
+   * 必须在样式生效前设置 data-theme，否则首屏会先闪一下默认配色。
+   */
+  (function () {
+    var ALLOWED = ['light', 'midnight', 'contrast', 'paper'];
+    var saved = null;
+    try { saved = window.localStorage.getItem('physiviz-theme'); } catch (error) { saved = null; }
+    var name = ALLOWED.indexOf(saved) !== -1 ? saved : 'light';
+    document.documentElement.setAttribute('data-theme', name);
+  })();
+  </script>
 </head>
 <body>
 <!--
@@ -347,7 +699,16 @@
         <p>让抽象规律真正“看得见”</p>
       </div>
       <nav id="lesson-menu" aria-label="课程列表"></nav>
-      <div class="sidebar-footer">高中物理可视化实验平台</div>
+      <div class="sidebar-footer">
+        <div class="theme-label">配色方案</div>
+        <div class="theme-switch" id="theme-switch" role="group" aria-label="配色方案">
+          <button type="button" data-theme-set="light" title="明亮课堂：浅底深字，投影最清楚">明亮</button>
+          <button type="button" data-theme-set="midnight" title="精致深色：保留深色气质，对比更强">深色</button>
+          <button type="button" data-theme-set="contrast" title="高对比深色：深色但投影也能看清">高对比</button>
+          <button type="button" data-theme-set="paper" title="纸感浅色：暖白纸面，接近印刷教材">纸感</button>
+        </div>
+        <div class="theme-name" id="theme-name">明亮课堂</div>
+      </div>
     </aside>
     <main>
       <button class="mobile-menu-button" id="mobile-menu-open" aria-label="打开课程导航">☰</button>
@@ -482,12 +843,12 @@
     // 二维课程共用的画布绘制工具。均为纯函数、不持有任何状态，
     // 画布尺寸、动画帧与事件监听仍由各课程自行管理，互不耦合。
     // ------------------------------------------------------------------
-    function cLine(ctx, x1, y1, x2, y2, color = '#64748b', width = 1) {
+    function cLine(ctx, x1, y1, x2, y2, color = THEME['canvas-axis'], width = 1) {
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
     }
 
-    function cText(ctx, value, x, y, color = '#cbd5e1', size = 14, align = 'left') {
+    function cText(ctx, value, x, y, color = THEME['canvas-text'], size = 14, align = 'left') {
       ctx.fillStyle = color;
       ctx.font = `${size}px "Microsoft YaHei", sans-serif`;
       ctx.textAlign = align;
@@ -495,7 +856,7 @@
     }
 
     // 带箭头的矢量线：力、速度等矢量的统一画法。
-    function cArrow(ctx, x1, y1, x2, y2, color = '#22d3ee', width = 2, head = 11) {
+    function cArrow(ctx, x1, y1, x2, y2, color = THEME['curve-cyan'], width = 2, head = 11) {
       const angle = Math.atan2(y2 - y1, x2 - x1);
       const bodyX = x2 - Math.cos(angle) * head * .85;
       const bodyY = y2 - Math.sin(angle) * head * .85;
@@ -509,7 +870,7 @@
     }
 
     // 直角坐标网格：给图像区域使用，返回绘图区边界供课程换算坐标。
-    function cGrid(ctx, left, top, right, bottom, color = 'rgba(100,116,139,.28)') {
+    function cGrid(ctx, left, top, right, bottom, color = THEME['canvas-grid']) {
       ctx.save();
       ctx.strokeStyle = color; ctx.lineWidth = 1;
       ctx.beginPath();
@@ -517,6 +878,51 @@
       for (let y = top; y <= bottom; y += 26) { ctx.moveTo(left, y); ctx.lineTo(right, y); }
       ctx.stroke();
       ctx.restore();
+    }
+
+    // ------------------------------------------------------------------
+    // 配色方案。CSS 变量是唯一数据源：画布代码通过 readTheme() 把令牌
+    // 读进 THEME 对象，因此界面与画布永远是同一套配色，不必各维护一份。
+    // ------------------------------------------------------------------
+    const THEME = {};
+    const THEME_NAMES = { light: '明亮课堂', midnight: '精致深色', contrast: '高对比深色', paper: '纸感浅色' };
+    const THEME_TOKENS = [
+      'canvas-bg', 'canvas-panel', 'canvas-grid', 'canvas-axis', 'canvas-line', 'canvas-ref',
+      'canvas-dashed', 'canvas-dash-accent', 'canvas-muted', 'canvas-text', 'canvas-text-strong',
+      'on-accent', 'primary', 'accent',
+      'curve-cyan', 'curve-pink', 'curve-amber', 'curve-teal', 'curve-danger',
+      'three-fog', 'three-grid', 'three-grid-sub', 'three-sky', 'three-ground', 'three-field',
+      'three-test', 'three-test-emissive', 'three-pos', 'three-pos-emissive',
+      'three-neg', 'three-neg-emissive'
+    ];
+
+    function readTheme() {
+      const styles = getComputedStyle(document.documentElement);
+      THEME_TOKENS.forEach(name => {
+        const value = styles.getPropertyValue('--' + name);
+        THEME[name] = value ? value.trim() : '';
+      });
+      return THEME;
+    }
+
+    // 切换配色：更新 <html data-theme>、刷新 JS 取色、记住选择。
+    // 三维课程的材质颜色在创建时就已固定，因此需要重建该课程才能换色。
+    function applyTheme(name) {
+      if (!THEME_NAMES[name]) name = 'light';
+      document.documentElement.setAttribute('data-theme', name);
+      readTheme();
+      try { window.localStorage.setItem('physiviz-theme', name); } catch (error) { /* 隐私模式忽略 */ }
+      document.querySelectorAll('[data-theme-set]').forEach(button =>
+        button.classList.toggle('active', button.dataset.themeSet === name));
+      const nameLabel = document.getElementById('theme-name');
+      if (nameLabel) nameLabel.textContent = THEME_NAMES[name];
+      const current = AppState.currentLesson;
+      if (current && current.id === 'electric-field-3d') {
+        const container = document.getElementById('lesson-container');
+        safeRun(() => current.destroy(), '配色切换时资源清理异常');
+        container.innerHTML = '';
+        safeRun(() => current.init(container), '配色切换后课程重建异常');
+      }
     }
 
     function registerLesson(lesson) {
@@ -761,7 +1167,7 @@
         const canvas = document.createElement('canvas');
         canvas.width = 128; canvas.height = 128;
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = THEME['canvas-text-strong'];
         ctx.font = 'bold 82px Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -793,7 +1199,7 @@
         safeRun(() => {
           if (options.record !== false) pushHistory();
           const group = new THREE.Group();
-          const color = sign > 0 ? 0xff7a86 : 0x6fa8ff;
+          const color = sign > 0 ? THEME['three-pos'] : THEME['three-neg'];
           const geometry = new THREE.SphereGeometry(.43, 28, 20);
           const material = new THREE.MeshStandardMaterial({
             color, emissive: color, emissiveIntensity: .65, roughness: .25
@@ -916,7 +1322,7 @@
         samples.forEach(point => {
           positions.push(point.x, point.y, point.z);
           const normalized = Math.min(calculateField(point).length() / 5, 1);
-          const color = new THREE.Color(0x76bde8).lerp(new THREE.Color(0xf2c14e), normalized);
+          const color = new THREE.Color(THEME['three-field']).lerp(new THREE.Color(THEME['curve-amber']), normalized);
           colors.push(color.r, color.g, color.b);
         });
         const geometry = new THREE.BufferGeometry();
@@ -933,7 +1339,7 @@
             .clone().sub(samples[middle - 1]).normalize().multiplyScalar(fieldDirection);
           const arrow = new THREE.Mesh(
             new THREE.ConeGeometry(.075, .25, 7),
-            new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: .9 })
+            new THREE.MeshBasicMaterial({ color: THEME['curve-amber'], transparent: true, opacity: .9 })
           );
           arrow.position.copy(samples[middle]);
           arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
@@ -953,8 +1359,8 @@
           fieldObjects.push(line);
         };
         const range = Math.min(doubleModel.range, 10);
-        makeGuide([new THREE.Vector3(-range, .07, 0), new THREE.Vector3(range, .07, 0)], 0xf2c14e);
-        makeGuide([new THREE.Vector3(0, .07, -range), new THREE.Vector3(0, .07, range)], 0x6ee7c8);
+        makeGuide([new THREE.Vector3(-range, .07, 0), new THREE.Vector3(range, .07, 0)], THEME['curve-amber']);
+        makeGuide([new THREE.Vector3(0, .07, -range), new THREE.Vector3(0, .07, range)], THEME['curve-teal']);
       }
 
       function interpolateIsoPoint(a, b, va, vb, level) {
@@ -1041,8 +1447,8 @@
           geometry.computeVertexNormals();
           const positive = level > 0;
           const material = new THREE.MeshPhongMaterial({
-            color: positive ? 0xff8f99 : 0x82b6ff,
-            emissive: positive ? 0x4d1820 : 0x112b55,
+            color: positive ? THEME['three-pos'] : THEME['three-neg'],
+            emissive: positive ? THEME['three-pos-emissive'] : THEME['three-neg-emissive'],
             transparent: true,
             opacity: equipotentialOpacity * (levelIndex % 2 ? 1.25 : .8),
             side: THREE.DoubleSide,
@@ -1113,10 +1519,10 @@
           const group = new THREE.Group();
           const ball = new THREE.Mesh(
             new THREE.SphereGeometry(.2, 18, 12),
-            new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xeab308, emissiveIntensity: .8 })
+            new THREE.MeshStandardMaterial({ color: THEME['three-test'], emissive: THEME['three-test-emissive'], emissiveIntensity: .8 })
           );
           const trailGeometry = new THREE.BufferGeometry();
-          const trailMaterial = new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: .75 });
+          const trailMaterial = new THREE.LineBasicMaterial({ color: THEME['three-test'], transparent: true, opacity: .75 });
           const trail = new THREE.Line(trailGeometry, trailMaterial);
           group.add(ball, trail);
           group.position.copy(position);
@@ -1239,11 +1645,11 @@
         const pad = { left: 42, right: 12, top: 22, bottom: 30 };
         const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
         ctx.clearRect(0, 0, width, height);
-        ctx.fillStyle = '#081420'; ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = THEME['canvas-bg']; ctx.fillRect(0, 0, width, height);
         const data = profileData();
         const series = profileMetric === 'potential'
-          ? [{ key: 'v', color: '#f2c14e', label: 'V' }]
-          : [{ key: 'ex', color: '#6ee7c8', label: 'E∥' }, { key: 'ez', color: '#ff9f80', label: 'E⊥' }];
+          ? [{ key: 'v', color: THEME['curve-amber'], label: 'V' }]
+          : [{ key: 'ex', color: THEME['curve-teal'], label: 'E∥' }, { key: 'ez', color: THEME['curve-pink'], label: 'E⊥' }];
         // 兼容旧版 Edge：用 concat 展开一层替代 ES2019 的 flatMap。
         const extent = robustExtent(data.reduce((acc, item) => acc.concat(series.map(line => item[line.key])), []));
         const xOf = s => pad.left + (s + doubleModel.range) / (doubleModel.range * 2) * plotW;
@@ -1258,7 +1664,7 @@
         ctx.beginPath(); ctx.moveTo(xOf(0), pad.top); ctx.lineTo(xOf(0), height - pad.bottom); ctx.stroke();
         if (profilePath === 'axis') {
           signedDoubleCharges().forEach((charge, index) => {
-            ctx.strokeStyle = charge.q > 0 ? '#ff7a86' : '#6fa8ff';
+            ctx.strokeStyle = charge.q > 0 ? THEME['three-pos'] : THEME['three-neg'];
             ctx.setLineDash([3, 4]);
             ctx.beginPath(); ctx.moveTo(xOf(charge.x), pad.top); ctx.lineTo(xOf(charge.x), height - pad.bottom); ctx.stroke();
             ctx.setLineDash([]);
@@ -1274,7 +1680,7 @@
           });
           ctx.strokeStyle = line.color; ctx.lineWidth = 2; ctx.stroke();
         });
-        ctx.fillStyle = '#9eb4bd'; ctx.font = '11px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = THEME['canvas-muted']; ctx.font = '11px "Microsoft YaHei", sans-serif';
         ctx.fillText(`−${doubleModel.range.toFixed(1)} m`, pad.left, height - 9);
         ctx.textAlign = 'right'; ctx.fillText(`${doubleModel.range.toFixed(1)} m`, width - pad.right, height - 9);
         ctx.textAlign = 'left';
@@ -1395,7 +1801,7 @@
           throw new Error('当前浏览器无法创建 WebGL 上下文（通常是关闭了硬件加速）。');
         }
         scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x07111f, .021);
+        scene.fog = new THREE.FogExp2(THEME['three-fog'], .021);
         camera = new THREE.PerspectiveCamera(44, 1, .1, 100);
         cameraState.target = new THREE.Vector3(0, 0, 0);
         // 低性能设备关闭抗锯齿并锁定像素比 1，优先保证拖动与旋转的流畅度。
@@ -1406,11 +1812,11 @@
         stage.appendChild(renderer.domElement);
         raycaster = new THREE.Raycaster();
         pointer = new THREE.Vector2();
-        const hemi = new THREE.HemisphereLight(0xc8fff1, 0x07111f, 1.35);
+        const hemi = new THREE.HemisphereLight(THEME['three-sky'], THEME['three-fog'], 1.35);
         const directional = new THREE.DirectionalLight(0xffffff, 1.2);
         directional.position.set(5, 10, 4);
         scene.add(hemi, directional);
-        const grid = new THREE.GridHelper(20, 20, 0x4ba99b, 0x263d4b);
+        const grid = new THREE.GridHelper(20, 20, THEME['three-grid'], THEME['three-grid-sub']);
         grid.material.transparent = true; grid.material.opacity = .34;
         scene.add(grid);
         resetCamera();
@@ -1505,7 +1911,7 @@
           pushHistory();
           const sign = event.target.value === 'positive' ? 1 : -1;
           selectedCharge.q = sign * Math.abs(selectedCharge.q);
-          const color = sign > 0 ? 0xff7a86 : 0x6fa8ff;
+          const color = sign > 0 ? THEME['three-pos'] : THEME['three-neg'];
           selectedCharge.sphere.material.color.setHex(color);
           selectedCharge.sphere.material.emissive.setHex(color);
           const oldLabel = selectedCharge.group.children.find(child => child.isSprite);
@@ -1806,12 +2212,12 @@
         }) || { phase: 0, x: 0, v: 0, a: 0 };
       }
 
-      function line(x1, y1, x2, y2, color = '#64748b', width = 1) {
+      function line(x1, y1, x2, y2, color = THEME['canvas-axis'], width = 1) {
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
         ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
       }
 
-      function text(value, x, y, color = '#cbd5e1', size = 14, align = 'left') {
+      function text(value, x, y, color = THEME['canvas-text'], size = 14, align = 'left') {
         ctx.fillStyle = color; ctx.font = `${size}px "Microsoft YaHei", sans-serif`;
         ctx.textAlign = align; ctx.fillText(value, x, y);
       }
@@ -1833,31 +2239,31 @@
 
         ctx.fillStyle = 'rgba(15,23,42,.3)'; ctx.fillRect(0, 0, w, topH);
         ctx.beginPath(); ctx.arc(circleX, cy, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = THEME['canvas-line']; ctx.lineWidth = 2; ctx.stroke();
         line(circleX - radius - 12, cy, circleX + radius + 12, cy);
         line(circleX, cy - radius - 12, circleX, cy + radius + 12);
-        line(circleX, cy, pointX, pointY, '#22d3ee', 3);
+        line(circleX, cy, pointX, pointY, THEME['curve-cyan'], 3);
         ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.moveTo(pointX, pointY); ctx.lineTo(pointX, projectedY);
-        ctx.lineTo(oscillatorX, projectedY); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
-        ctx.beginPath(); ctx.arc(pointX, pointY, 9, 0, Math.PI * 2); ctx.fillStyle = '#22d3ee'; ctx.fill();
-        text('单位圆', circleX, cy + radius + 30, '#94a3b8', 15, 'center');
+        ctx.lineTo(oscillatorX, projectedY); ctx.strokeStyle = THEME['curve-amber']; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(pointX, pointY, 9, 0, Math.PI * 2); ctx.fillStyle = THEME['curve-cyan']; ctx.fill();
+        text('单位圆', circleX, cy + radius + 30, THEME['canvas-muted'], 15, 'center');
 
-        line(oscillatorCenter - radius * 1.25, cy, oscillatorCenter + radius * 1.25, cy, '#64748b', 2);
+        line(oscillatorCenter - radius * 1.25, cy, oscillatorCenter + radius * 1.25, cy, THEME['canvas-axis'], 2);
         for (let i = -5; i <= 5; i++) {
           const tx = oscillatorCenter + i / 5 * radius;
-          line(tx, cy - 6, tx, cy + 6, '#64748b');
+          line(tx, cy - 6, tx, cy + 6, THEME['canvas-axis']);
         }
         ctx.beginPath(); ctx.arc(oscillatorX, cy, 13, 0, Math.PI * 2);
-        ctx.fillStyle = '#fb7185'; ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 18; ctx.fill(); ctx.shadowBlur = 0;
-        text('简谐振子', oscillatorCenter, cy + radius * .55, '#94a3b8', 15, 'center');
-        text('x', oscillatorCenter + radius * 1.35, cy + 5, '#cbd5e1', 15);
+        ctx.fillStyle = THEME['curve-pink']; ctx.shadowColor = THEME['curve-pink']; ctx.shadowBlur = 18; ctx.fill(); ctx.shadowBlur = 0;
+        text('简谐振子', oscillatorCenter, cy + radius * .55, THEME['canvas-muted'], 15, 'center');
+        text('x', oscillatorCenter + radius * 1.35, cy + 5, THEME['canvas-text'], 15);
 
         const graphTop = topH + 35, graphBottom = h - 42, graphLeft = 64, graphRight = w - 28;
         const graphMid = (graphTop + graphBottom) / 2;
-        line(graphLeft, graphMid, graphRight, graphMid, '#64748b');
-        line(graphLeft, graphTop, graphLeft, graphBottom, '#64748b');
-        text('x(t)', graphLeft - 12, graphTop - 8, '#cbd5e1', 14, 'right');
-        text('t', graphRight, graphMid + 24, '#cbd5e1', 14, 'right');
+        line(graphLeft, graphMid, graphRight, graphMid, THEME['canvas-axis']);
+        line(graphLeft, graphTop, graphLeft, graphBottom, THEME['canvas-axis']);
+        text('x(t)', graphLeft - 12, graphTop - 8, THEME['canvas-text'], 14, 'right');
+        text('t', graphRight, graphMid + 24, THEME['canvas-text'], 14, 'right');
         if (history.length > 1) {
           const visibleWindow = 10;
           const minT = Math.max(0, time - visibleWindow);
@@ -1867,7 +2273,7 @@
             const py = graphMid - item.x / 5.4 * (graphBottom - graphTop) / 2;
             if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           });
-          ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.strokeStyle = THEME['curve-cyan']; ctx.lineWidth = 2.5; ctx.stroke();
         }
         root.querySelector('#xValue').textContent = data.x.toFixed(2);
         root.querySelector('#vValue').textContent = data.v.toFixed(2);
@@ -2066,28 +2472,28 @@
 
         // ---------------- 上半：运动示意 ----------------
         const motionH = Math.min(h * .3, 200);
-        ctx.fillStyle = 'rgba(15,23,42,.32)'; ctx.fillRect(0, 0, w, motionH);
+        ctx.fillStyle = THEME['canvas-panel']; ctx.fillRect(0, 0, w, motionH);
         const trackY = motionH * .66;
         const padL = 52, padR = 52;
         const span = Math.max(range.xMax - range.xMin, .001);
         const toTrack = x => padL + (x - range.xMin) / span * (w - padL - padR);
 
-        cLine(ctx, padL - 18, trackY, w - padR + 18, trackY, '#475569', 3);
+        cLine(ctx, padL - 18, trackY, w - padR + 18, trackY, THEME['canvas-line'], 3);
         // 起点刻度：位移的参考零点。
         const originX = toTrack(0);
-        cLine(ctx, originX, trackY - 14, originX, trackY + 14, '#94a3b8', 2);
-        cText(ctx, '起点', originX, trackY + 34, '#94a3b8', 13, 'center');
+        cLine(ctx, originX, trackY - 14, originX, trackY + 14, THEME['canvas-muted'], 2);
+        cText(ctx, '起点', originX, trackY + 34, THEME['canvas-muted'], 13, 'center');
 
         const bodyX = toTrack(data.x);
         // 位移标注：从起点指向当前所在位置。
         if (Math.abs(bodyX - originX) > 2) {
-          cLine(ctx, originX, trackY - 26, bodyX, trackY - 26, '#f2c14e', 2);
-          cText(ctx, 'x = ' + data.x.toFixed(2) + ' m', (originX + bodyX) / 2, trackY - 34, '#f2c14e', 13, 'center');
+          cLine(ctx, originX, trackY - 26, bodyX, trackY - 26, THEME['curve-amber'], 2);
+          cText(ctx, 'x = ' + data.x.toFixed(2) + ' m', (originX + bodyX) / 2, trackY - 34, THEME['curve-amber'], 13, 'center');
         }
 
         // 运动物体：一个小车方块。
-        ctx.fillStyle = '#fb7185';
-        ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 16;
+        ctx.fillStyle = THEME['curve-pink'];
+        ctx.shadowColor = THEME['curve-pink']; ctx.shadowBlur = 16;
         ctx.beginPath();
         const bw = 34, bh = 20;
         if (ctx.roundRect) { ctx.roundRect(bodyX - bw / 2, trackY - bh - 4, bw, bh, 5); }
@@ -2098,8 +2504,8 @@
         const vLen = Math.min(Math.abs(data.v) / range.vMax, 1) * 74 + 12;
         if (Math.abs(data.v) > .01) {
           const dir = data.v > 0 ? 1 : -1;
-          cArrow(ctx, bodyX, trackY - 14, bodyX + dir * vLen, trackY - 14, '#22d3ee', 3, 11);
-          cText(ctx, 'v', bodyX + dir * (vLen + 14), trackY - 10, '#22d3ee', 14, dir > 0 ? 'left' : 'right');
+          cArrow(ctx, bodyX, trackY - 14, bodyX + dir * vLen, trackY - 14, THEME['curve-cyan'], 3, 11);
+          cText(ctx, 'v', bodyX + dir * (vLen + 14), trackY - 10, THEME['curve-cyan'], 14, dir > 0 ? 'left' : 'right');
         }
 
         // ---------------- 下半：图像 ----------------
@@ -2112,17 +2518,18 @@
         const toVal = val => midY - val / yMax * (gBottom - gTop) / 2;
 
         cGrid(ctx, gLeft, gTop, gRight, gBottom);
-        cLine(ctx, gLeft, midY, gRight, midY, '#94a3b8', 1.6);
-        cLine(ctx, gLeft, gTop, gLeft, gBottom, '#94a3b8', 1.6);
+        cLine(ctx, gLeft, midY, gRight, midY, THEME['canvas-muted'], 1.6);
+        cLine(ctx, gLeft, gTop, gLeft, gBottom, THEME['canvas-muted'], 1.6);
         // 轴标签画在绘图区内部，避免右对齐时文字向左溢出画布被裁切。
-        cText(ctx, isVt ? 'v /(m·s⁻¹)' : 'x /m', gLeft + 10, gTop + 16, '#cbd5e1', 13, 'left');
-        cText(ctx, 't /s', gRight - 6, midY + 22, '#cbd5e1', 13, 'right');
-        cText(ctx, 'O', gLeft - 10, midY + 18, '#94a3b8', 13, 'right');
+        cText(ctx, isVt ? 'v /(m·s⁻¹)' : 'x /m', gLeft + 10, gTop + 16, THEME['canvas-text'], 13, 'left');
+        // 时间轴标签下移一行，避免与末端刻度数字 '5' 叠在一起。
+        cText(ctx, 't /s', gRight - 6, midY + 40, THEME['canvas-text'], 13, 'right');
+        cText(ctx, 'O', gLeft - 10, midY + 18, THEME['canvas-muted'], 13, 'right');
 
         // 时间轴刻度。
         for (let t = 1; t <= TOTAL_TIME; t++) {
-          cLine(ctx, toT(t), midY - 4, toT(t), midY + 4, '#94a3b8', 1.2);
-          cText(ctx, String(t), toT(t), midY + 20, '#94a3b8', 12, 'center');
+          cLine(ctx, toT(t), midY - 4, toT(t), midY + 4, THEME['canvas-muted'], 1.2);
+          cText(ctx, String(t), toT(t), midY + 20, THEME['canvas-muted'], 12, 'center');
         }
 
         if (isVt) {
@@ -2158,10 +2565,10 @@
           ctx.beginPath();
           ctx.moveTo(toT(0), toVal(v0));
           ctx.lineTo(toT(TOTAL_TIME), toVal(v0 + accel * TOTAL_TIME));
-          ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.strokeStyle = THEME['curve-pink']; ctx.lineWidth = 3; ctx.stroke();
           ctx.beginPath(); ctx.arc(toT(time), toVal(data.v), 6, 0, Math.PI * 2);
-          ctx.fillStyle = '#fb7185'; ctx.fill();
-          cText(ctx, '面积 = 位移', gRight - 6, gTop + 18, '#f2c14e', 13, 'right');
+          ctx.fillStyle = THEME['curve-pink']; ctx.fill();
+          cText(ctx, '面积 = 位移', gRight - 6, gTop + 18, THEME['curve-amber'], 13, 'right');
         } else {
           // x-t 图像：匀变速运动对应抛物线。
           ctx.beginPath();
@@ -2170,7 +2577,7 @@
             const px = toT(t), py = toVal(v0 * t + .5 * accel * t * t);
             if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
-          ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.strokeStyle = THEME['curve-cyan']; ctx.lineWidth = 3; ctx.stroke();
           // 已走过的部分加深，表示当前进度。
           ctx.beginPath();
           for (let i = 0; i <= 120; i++) {
@@ -2178,10 +2585,10 @@
             const px = toT(t), py = toVal(v0 * t + .5 * accel * t * t);
             if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
-          ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.strokeStyle = THEME['curve-pink']; ctx.lineWidth = 3; ctx.stroke();
           ctx.beginPath(); ctx.arc(toT(time), toVal(data.x), 6, 0, Math.PI * 2);
-          ctx.fillStyle = '#fb7185'; ctx.fill();
-          cText(ctx, '抛物线：斜率 = 速度', gRight - 6, gTop + 18, '#22d3ee', 13, 'right');
+          ctx.fillStyle = THEME['curve-pink']; ctx.fill();
+          cText(ctx, '抛物线：斜率 = 速度', gRight - 6, gTop + 18, THEME['curve-cyan'], 13, 'right');
         }
 
         // ---------------- 读数 ----------------
@@ -2400,15 +2807,15 @@
         const tipR = { x: ox + vr.x, y: oy + vr.y };
 
         // 坐标参考线
-        cLine(ctx, 0, oy, w, oy, 'rgba(100,116,139,.30)');
-        cLine(ctx, ox, 0, ox, h, 'rgba(100,116,139,.30)');
+        cLine(ctx, 0, oy, w, oy, THEME['canvas-ref']);
+        cLine(ctx, ox, 0, ox, h, THEME['canvas-ref']);
 
         // 平行四边形：以 F₁、F₂ 为邻边，对角线即合力。
         if (showParallelogram) {
           ctx.save();
           ctx.setLineDash([7, 6]);
-          cLine(ctx, a1.x, a1.y, tipR.x, tipR.y, 'rgba(148,163,184,.75)', 2);
-          cLine(ctx, a2.x, a2.y, tipR.x, tipR.y, 'rgba(148,163,184,.75)', 2);
+          cLine(ctx, a1.x, a1.y, tipR.x, tipR.y, THEME['canvas-dashed'], 2);
+          cLine(ctx, a2.x, a2.y, tipR.x, tipR.y, THEME['canvas-dashed'], 2);
           ctx.restore();
         }
 
@@ -2416,26 +2823,26 @@
         if (showComponents) {
           ctx.save();
           ctx.setLineDash([5, 5]);
-          cLine(ctx, tipR.x, tipR.y, tipR.x, oy, 'rgba(110,231,200,.7)', 1.6);
-          cLine(ctx, tipR.x, tipR.y, ox, tipR.y, 'rgba(110,231,200,.7)', 1.6);
+          cLine(ctx, tipR.x, tipR.y, tipR.x, oy, THEME['canvas-dash-accent'], 1.6);
+          cLine(ctx, tipR.x, tipR.y, ox, tipR.y, THEME['canvas-dash-accent'], 1.6);
           ctx.restore();
           const fx = rs.mag * Math.cos(rs.ang * Math.PI / 180);
           const fy = rs.mag * Math.sin(rs.ang * Math.PI / 180);
-          cText(ctx, 'Fx=' + fx.toFixed(2) + ' N', (tipR.x + ox) / 2, oy + (tipR.y > oy ? 18 : -10), '#6ee7c8', 13, 'center');
-          cText(ctx, 'Fy=' + fy.toFixed(2) + ' N', tipR.x + 10, (tipR.y + oy) / 2, '#6ee7c8', 13, 'left');
+          cText(ctx, 'Fx=' + fx.toFixed(2) + ' N', (tipR.x + ox) / 2, oy + (tipR.y > oy ? 18 : -10), THEME['curve-teal'], 13, 'center');
+          cText(ctx, 'Fy=' + fy.toFixed(2) + ' N', tipR.x + 10, (tipR.y + oy) / 2, THEME['curve-teal'], 13, 'left');
         }
 
         // 三个力矢量：F₁、F₂ 与合力 F。
-        cArrow(ctx, ox, oy, a1.x, a1.y, '#22d3ee', 3.4, 13);
-        cArrow(ctx, ox, oy, a2.x, a2.y, '#f2c14e', 3.4, 13);
-        cArrow(ctx, ox, oy, tipR.x, tipR.y, '#fb7185', 3.4, 13);
+        cArrow(ctx, ox, oy, a1.x, a1.y, THEME['curve-cyan'], 3.4, 13);
+        cArrow(ctx, ox, oy, a2.x, a2.y, THEME['curve-amber'], 3.4, 13);
+        cArrow(ctx, ox, oy, tipR.x, tipR.y, THEME['curve-pink'], 3.4, 13);
 
-        cText(ctx, 'F₁ = ' + f1.mag.toFixed(1) + ' N', a1.x + 12, a1.y - 8, '#22d3ee', 14, 'left');
-        cText(ctx, 'F₂ = ' + f2.mag.toFixed(1) + ' N', a2.x + 12, a2.y + 18, '#f2c14e', 14, 'left');
+        cText(ctx, 'F₁ = ' + f1.mag.toFixed(1) + ' N', a1.x + 12, a1.y - 8, THEME['curve-cyan'], 14, 'left');
+        cText(ctx, 'F₂ = ' + f2.mag.toFixed(1) + ' N', a2.x + 12, a2.y + 18, THEME['curve-amber'], 14, 'left');
         // 合力标签放在箭头外侧，避免压在平行四边形虚线上。
         const rightSide = tipR.x >= ox;
         cText(ctx, 'F = ' + rs.mag.toFixed(2) + ' N',
-          tipR.x + (rightSide ? 16 : -16), tipR.y - 12, '#fb7185', 15, rightSide ? 'left' : 'right');
+          tipR.x + (rightSide ? 16 : -16), tipR.y - 12, THEME['curve-pink'], 15, rightSide ? 'left' : 'right');
 
         // 力的夹角圆弧，直观显示两力方向差异。
         if (rs.between > 1) {
@@ -2447,18 +2854,18 @@
           ctx.strokeStyle = 'rgba(148,163,184,.85)'; ctx.lineWidth = 2; ctx.stroke();
           cText(ctx, 'θ = ' + rs.between.toFixed(0) + '°',
             ox + Math.cos((aStart + aEnd) / 2) * (r0 + 30),
-            oy + Math.sin((aStart + aEnd) / 2) * (r0 + 30), '#e2e8f0', 14, 'center');
+            oy + Math.sin((aStart + aEnd) / 2) * (r0 + 30), THEME['canvas-text-strong'], 14, 'center');
         }
 
         // 可拖动手柄：提示端点可以被拖动。
-        [[a1, '#22d3ee'], [a2, '#f2c14e']].forEach(([pt, color]) => {
+        [[a1, THEME['curve-cyan']], [a2, THEME['curve-amber']]].forEach(([pt, color]) => {
           ctx.beginPath(); ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
           ctx.fillStyle = color; ctx.globalAlpha = .9; ctx.fill(); ctx.globalAlpha = 1;
-          ctx.strokeStyle = '#07111f'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.strokeStyle = THEME['on-accent']; ctx.lineWidth = 2; ctx.stroke();
         });
 
         // 原点
-        ctx.beginPath(); ctx.arc(ox, oy, 5, 0, Math.PI * 2); ctx.fillStyle = '#e2e8f0'; ctx.fill();
+        ctx.beginPath(); ctx.arc(ox, oy, 5, 0, Math.PI * 2); ctx.fillStyle = THEME['canvas-text-strong']; ctx.fill();
 
         // ---------------- 读数 ----------------
         const lo = Math.abs(f1.mag - f2.mag), hi = f1.mag + f2.mag;
@@ -2731,49 +3138,49 @@
 
         // ---------------- 上半：实验装置 ----------------
         const appH = Math.min(h * .44, 300);
-        ctx.fillStyle = 'rgba(15,23,42,.32)'; ctx.fillRect(0, 0, w, appH);
+        ctx.fillStyle = THEME['canvas-panel']; ctx.fillRect(0, 0, w, appH);
         const trackY = appH * .52;
         const padL = 58, padR = 96;
         const trackRight = w - padR;
-        cLine(ctx, padL - 26, trackY, trackRight, trackY, '#475569', 4);
-        cText(ctx, '小车', padL - 26, trackY + 30, '#94a3b8', 13, 'left');
+        cLine(ctx, padL - 26, trackY, trackRight, trackY, THEME['canvas-line'], 4);
+        cText(ctx, '小车', padL - 26, trackY + 30, THEME['canvas-muted'], 13, 'left');
 
         // 小车：位置随加速度推进，速度越快推进越明显。
         const travel = trackRight - padL - 46;
         const cartX = padL + cartPos * travel;
-        ctx.fillStyle = '#fb7185';
-        ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 14;
+        ctx.fillStyle = THEME['curve-pink'];
+        ctx.shadowColor = THEME['curve-pink']; ctx.shadowBlur = 14;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(cartX, trackY - 34, 52, 28, 6);
         else ctx.rect(cartX, trackY - 34, 52, 28);
         ctx.fill(); ctx.shadowBlur = 0;
-        cText(ctx, 'm', cartX + 26, trackY - 14, '#07111f', 14, 'center');
+        cText(ctx, 'm', cartX + 26, trackY - 14, THEME['on-accent'], 14, 'center');
 
         // 细绳与定滑轮、悬挂砝码
         const pulleyX = trackRight + 6, pulleyY = trackY - 16;
-        cLine(ctx, cartX + 52, trackY - 22, pulleyX, pulleyY, '#cbd5e1', 2);
+        cLine(ctx, cartX + 52, trackY - 22, pulleyX, pulleyY, THEME['canvas-text'], 2);
         ctx.beginPath(); ctx.arc(pulleyX, pulleyY, 11, 0, Math.PI * 2);
-        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.strokeStyle = THEME['canvas-text']; ctx.lineWidth = 2.5; ctx.stroke();
         const weightY = pulleyY + 46;
-        cLine(ctx, pulleyX + 11, pulleyY, pulleyX + 11, weightY, '#cbd5e1', 2);
-        ctx.fillStyle = '#f2c14e';
+        cLine(ctx, pulleyX + 11, pulleyY, pulleyX + 11, weightY, THEME['canvas-text'], 2);
+        ctx.fillStyle = THEME['curve-amber'];
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(pulleyX - 2, weightY, 26, 22, 4);
         else ctx.rect(pulleyX - 2, weightY, 26, 22);
         ctx.fill();
-        cText(ctx, 'F', pulleyX + 11, weightY + 16, '#07111f', 13, 'center');
+        cText(ctx, 'F', pulleyX + 11, weightY + 16, THEME['on-accent'], 13, 'center');
 
         // 小车受力：拉力向右，摩擦力向左（未平衡时）
-        cArrow(ctx, cartX + 26, trackY - 48, cartX + 26 + Math.min(force * 11, 96), trackY - 48, '#22d3ee', 3, 12);
-        cText(ctx, 'F = ' + force.toFixed(1) + ' N', cartX + 26, trackY - 58, '#22d3ee', 13, 'center');
+        cArrow(ctx, cartX + 26, trackY - 48, cartX + 26 + Math.min(force * 11, 96), trackY - 48, THEME['curve-cyan'], 3, 12);
+        cText(ctx, 'F = ' + force.toFixed(1) + ' N', cartX + 26, trackY - 58, THEME['curve-cyan'], 13, 'center');
         const f = frictionForce();
         if (f > .01) {
-          cArrow(ctx, cartX + 26, trackY + 10, cartX + 26 - Math.min(f * 11, 96), trackY + 10, '#f87171', 3, 12);
-          cText(ctx, 'f = ' + f.toFixed(2) + ' N', cartX + 26, trackY + 34, '#f87171', 13, 'center');
+          cArrow(ctx, cartX + 26, trackY + 10, cartX + 26 - Math.min(f * 11, 96), trackY + 10, THEME['curve-danger'], 3, 12);
+          cText(ctx, 'f = ' + f.toFixed(2) + ' N', cartX + 26, trackY + 34, THEME['curve-danger'], 13, 'center');
         }
-        cText(ctx, 'a = ' + a.toFixed(2) + ' m/s²', w / 2, appH - 22, '#6ee7c8', 17, 'center');
+        cText(ctx, 'a = ' + a.toFixed(2) + ' m/s²', w / 2, appH - 22, THEME['curve-teal'], 17, 'center');
         if (!balanceFriction) {
-          cText(ctx, '未平衡摩擦力：图线不过原点', w / 2, appH - 4, '#f87171', 13, 'center');
+          cText(ctx, '未平衡摩擦力：图线不过原点', w / 2, appH - 4, THEME['curve-danger'], 13, 'center');
         }
 
         // ---------------- 下半：图像 ----------------
@@ -2790,11 +3197,11 @@
         const toY = v => gBottom - v / yMax * (gBottom - gTop);
 
         cGrid(ctx, gLeft, gTop, gRight, gBottom);
-        cLine(ctx, gLeft, gBottom, gRight, gBottom, '#94a3b8', 1.6);
-        cLine(ctx, gLeft, gTop, gLeft, gBottom, '#94a3b8', 1.6);
+        cLine(ctx, gLeft, gBottom, gRight, gBottom, THEME['canvas-muted'], 1.6);
+        cLine(ctx, gLeft, gTop, gLeft, gBottom, THEME['canvas-muted'], 1.6);
         // 纵轴标签放左上，横轴标签放右下，避免两个标签挤在同一处。
-        cText(ctx, 'a /(m·s⁻²)', gLeft + 8, gTop + 16, '#cbd5e1', 13, 'left');
-        cText(ctx, mode === 'aF' ? 'F /N' : '1/m /kg⁻¹', gRight - 6, gBottom - 10, '#cbd5e1', 13, 'right');
+        cText(ctx, 'a /(m·s⁻²)', gLeft + 8, gTop + 16, THEME['canvas-text'], 13, 'left');
+        cText(ctx, mode === 'aF' ? 'F /N' : '1/m /kg⁻¹', gRight - 6, gBottom - 10, THEME['canvas-text'], 13, 'right');
 
         // 理论图线：a = F/m（平衡摩擦力）或 a = (F − μmg)/m（未平衡）。
         ctx.beginPath();
@@ -2815,22 +3222,22 @@
         if (!balanceFriction) {
           const intercept = mode === 'aF' ? MU * mass * G : null;
           if (intercept !== null && intercept <= xMax) {
-            cLine(ctx, toX(intercept), gBottom - 6, toX(intercept), gBottom + 6, '#f87171', 2);
-            cText(ctx, '截距 ' + intercept.toFixed(2) + ' N', toX(intercept), gBottom - 12, '#f87171', 12, 'center');
+            cLine(ctx, toX(intercept), gBottom - 6, toX(intercept), gBottom + 6, THEME['curve-danger'], 2);
+            cText(ctx, '截距 ' + intercept.toFixed(2) + ' N', toX(intercept), gBottom - 12, THEME['curve-danger'], 12, 'center');
           }
         }
 
         // 已记录的数据点
         points.forEach(p => {
           ctx.beginPath(); ctx.arc(toX(p.x), toY(p.y), 5, 0, Math.PI * 2);
-          ctx.fillStyle = '#f2c14e'; ctx.fill();
+          ctx.fillStyle = THEME['curve-amber']; ctx.fill();
         });
 
         // 当前状态点
         const cx0 = abscissa();
         ctx.beginPath(); ctx.arc(toX(cx0), toY(a), 7, 0, Math.PI * 2);
-        ctx.fillStyle = '#fb7185'; ctx.fill();
-        ctx.strokeStyle = '#07111f'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = THEME['curve-pink']; ctx.fill();
+        ctx.strokeStyle = THEME['on-accent']; ctx.lineWidth = 2; ctx.stroke();
 
         // ---------------- 读数 ----------------
         el.m.textContent = mass.toFixed(1) + ' kg';
@@ -3080,19 +3487,19 @@
 
         // ---------------- 上半：电梯与体重计 ----------------
         const topH = Math.min(h * .52, 350);
-        ctx.fillStyle = 'rgba(15,23,42,.32)'; ctx.fillRect(0, 0, w, topH);
+        ctx.fillStyle = THEME['canvas-panel']; ctx.fillRect(0, 0, w, topH);
         const shaftX = w * .26, shaftW = Math.min(w * .2, 160);
         const shaftTop = 22, shaftBottom = topH - 16;
-        ctx.strokeStyle = '#475569'; ctx.lineWidth = 3;
+        ctx.strokeStyle = THEME['canvas-line']; ctx.lineWidth = 3;
         ctx.strokeRect(shaftX - shaftW / 2, shaftTop, shaftW, shaftBottom - shaftTop);
-        cText(ctx, '电梯井', shaftX, shaftBottom + 4, '#94a3b8', 12, 'center');
+        cText(ctx, '电梯井', shaftX, shaftBottom + 4, THEME['canvas-muted'], 12, 'center');
 
         // 轿厢位置：按运动学积分推进，越界后回绕，便于持续演示。
         const travel = shaftBottom - shaftTop - 116;
         const carY = shaftTop + 8 + carPos * Math.max(travel, 10);
         const carW = shaftW - 16, carH = 104;
         ctx.fillStyle = 'rgba(23,125,114,.20)';
-        ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 2;
+        ctx.strokeStyle = THEME['curve-teal']; ctx.lineWidth = 2;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(shaftX - carW / 2, carY, carW, carH, 8);
         else ctx.rect(shaftX - carW / 2, carY, carW, carH);
@@ -3101,29 +3508,29 @@
         // 轿厢里的人（简化人形）
         const personX = shaftX, headY = carY + 34;
         ctx.beginPath(); ctx.arc(personX, headY, 9, 0, Math.PI * 2);
-        ctx.fillStyle = '#e2e8f0'; ctx.fill();
-        cLine(ctx, personX, headY + 9, personX, headY + 40, '#e2e8f0', 4);
-        cLine(ctx, personX - 10, headY + 46, personX + 10, headY + 46, '#e2e8f0', 4);
+        ctx.fillStyle = THEME['canvas-text-strong']; ctx.fill();
+        cLine(ctx, personX, headY + 9, personX, headY + 40, THEME['canvas-text-strong'], 4);
+        cLine(ctx, personX - 10, headY + 46, personX + 10, headY + 46, THEME['canvas-text-strong'], 4);
 
         // 体重计秤台
         const scaleY = carY + carH - 12;
-        cLine(ctx, shaftX - 26, scaleY, shaftX + 26, scaleY, '#f2c14e', 4);
-        cText(ctx, fn.toFixed(0) + ' N', shaftX, scaleY + 16, '#f2c14e', 13, 'center');
+        cLine(ctx, shaftX - 26, scaleY, shaftX + 26, scaleY, THEME['curve-amber'], 4);
+        cText(ctx, fn.toFixed(0) + ' N', shaftX, scaleY + 16, THEME['curve-amber'], 13, 'center');
 
         // 受力：重力 mg 向下、支持力 FN 向上。两者按同一比例绘制，
         // 长度既能直接对比，又按面板高度归一化以免侵入下方图像区。
         const scalePx = Math.min(150, topH * .34) / Math.max(weight, fn, 1);
         const centerY = headY + 22;
-        cArrow(ctx, shaftX + shaftW / 2 + 26, centerY, shaftX + shaftW / 2 + 26, centerY + weight * scalePx, '#fb7185', 3, 11);
-        cText(ctx, 'mg = ' + weight.toFixed(0) + ' N', shaftX + shaftW / 2 + 34, centerY + weight * scalePx / 2, '#fb7185', 13, 'left');
-        cArrow(ctx, shaftX - shaftW / 2 - 26, scaleY, shaftX - shaftW / 2 - 26, scaleY - fn * scalePx, '#22d3ee', 3, 11);
-        cText(ctx, 'FN = ' + fn.toFixed(0) + ' N', shaftX - shaftW / 2 - 34, scaleY - fn * scalePx / 2, '#22d3ee', 13, 'right');
+        cArrow(ctx, shaftX + shaftW / 2 + 26, centerY, shaftX + shaftW / 2 + 26, centerY + weight * scalePx, THEME['curve-pink'], 3, 11);
+        cText(ctx, 'mg = ' + weight.toFixed(0) + ' N', shaftX + shaftW / 2 + 34, centerY + weight * scalePx / 2, THEME['curve-pink'], 13, 'left');
+        cArrow(ctx, shaftX - shaftW / 2 - 26, scaleY, shaftX - shaftW / 2 - 26, scaleY - fn * scalePx, THEME['curve-cyan'], 3, 11);
+        cText(ctx, 'FN = ' + fn.toFixed(0) + ' N', shaftX - shaftW / 2 - 34, scaleY - fn * scalePx / 2, THEME['curve-cyan'], 13, 'right');
 
         // 状态与加速度
         const state = stateName(a, fn);
-        const stateColor = state === '超重' ? '#f2c14e' : (state === '完全失重' ? '#f87171' : (state === '失重' ? '#22d3ee' : '#6ee7c8'));
-        cText(ctx, currentLabel(), w - 26, 40, '#e2e8f0', 16, 'right');
-        cText(ctx, 'a = ' + a.toFixed(1) + ' m/s²', w - 26, 66, '#94a3b8', 14, 'right');
+        const stateColor = state === '超重' ? THEME['curve-amber'] : (state === '完全失重' ? THEME['curve-danger'] : (state === '失重' ? THEME['curve-cyan'] : THEME['curve-teal']));
+        cText(ctx, currentLabel(), w - 26, 40, THEME['canvas-text-strong'], 16, 'right');
+        cText(ctx, 'a = ' + a.toFixed(1) + ' m/s²', w - 26, 66, THEME['canvas-muted'], 14, 'right');
         cText(ctx, state, w - 26, 96, stateColor, 20, 'right');
 
         // ---------------- 下半：FN-t 图像 ----------------
@@ -3133,14 +3540,14 @@
         const toY = v => gBottom - v / maxFn * (gBottom - gTop);
 
         cGrid(ctx, gLeft, gTop, gRight, gBottom);
-        cLine(ctx, gLeft, gBottom, gRight, gBottom, '#94a3b8', 1.6);
-        cLine(ctx, gLeft, gTop, gLeft, gBottom, '#94a3b8', 1.6);
-        cText(ctx, 'FN /N', gLeft + 8, gTop + 16, '#cbd5e1', 13, 'left');
-        cText(ctx, 't /s', gRight - 6, gBottom - 10, '#cbd5e1', 13, 'right');
+        cLine(ctx, gLeft, gBottom, gRight, gBottom, THEME['canvas-muted'], 1.6);
+        cLine(ctx, gLeft, gTop, gLeft, gBottom, THEME['canvas-muted'], 1.6);
+        cText(ctx, 'FN /N', gLeft + 8, gTop + 16, THEME['canvas-text'], 13, 'left');
+        cText(ctx, 't /s', gRight - 6, gBottom - 10, THEME['canvas-text'], 13, 'right');
 
         // 重力参考线：无论超重失重，mg 始终不变。
-        cLine(ctx, gLeft, toY(weight), gRight, toY(weight), 'rgba(251,113,133,.9)', 2);
-        cText(ctx, 'mg = ' + weight.toFixed(0) + ' N（恒定）', gRight - 8, toY(weight) - 8, '#fb7185', 12, 'right');
+        cLine(ctx, gLeft, toY(weight), gRight, toY(weight), THEME['curve-pink'], 2);
+        cText(ctx, 'mg = ' + weight.toFixed(0) + ' N（恒定）', gRight - 8, toY(weight) - 8, THEME['curve-pink'], 12, 'right');
 
         // FN 曲线：高于 mg 的部分为超重，低于 mg 为失重。
         const visible = history.filter(item => item.t >= time - WINDOW);
@@ -3150,11 +3557,11 @@
             const px = toX(item.t), py = toY(item.fn);
             if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           });
-          ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.6; ctx.stroke();
+          ctx.strokeStyle = THEME['curve-cyan']; ctx.lineWidth = 2.6; ctx.stroke();
         }
         ctx.beginPath(); ctx.arc(toX(time), toY(fn), 7, 0, Math.PI * 2);
         ctx.fillStyle = stateColor; ctx.fill();
-        ctx.strokeStyle = '#07111f'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = THEME['on-accent']; ctx.lineWidth = 2; ctx.stroke();
 
         // ---------------- 读数 ----------------
         el.m.textContent = mass.toFixed(0) + ' kg';
@@ -3357,6 +3764,12 @@
 
     // 启动时判定一次设备性能档位，供渲染与物理计算自动降级使用。
     AppState.lowPower = detectLowPowerDevice();
+
+    // 初始化配色：data-theme 已由 <head> 中的脚本按用户上次的选择设置好，
+    // 这里读出令牌供画布使用，并同步切换按钮的选中状态。
+    document.querySelectorAll('[data-theme-set]').forEach(button =>
+      button.addEventListener('click', () => applyTheme(button.dataset.themeSet)));
+    applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
 
     buildMenu();
     switchLesson(lessonRegistry[0].id);

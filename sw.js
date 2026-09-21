@@ -9,7 +9,7 @@
  * 否则教室机器会一直用旧缓存。
  */
 
-const CACHE_VERSION = 'physiviz-v2';
+const CACHE_VERSION = 'physiviz-v3';
 
 // 需要预缓存的站内资源。Three.js 已在 vendor 内本地化，因此断网也能渲染三维课程。
 const PRECACHE_URLS = [
